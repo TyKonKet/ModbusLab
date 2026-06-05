@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block next_prev %}
+{% endblock %}
+
+{% block repo %}
+  {%- if page and page.edit_url %}
+    <li class="nav-item">
+      <a href="{{ page.edit_url }}" class="nav-link" title="Edit this page on GitHub" aria-label="Edit this page on GitHub">
+        <i class="fa-brands fa-github"></i>
+      </a>
+    </li>
+  {%- elif config.repo_url %}
+    <li class="nav-item">
+      <a href="{{ config.repo_url }}" class="nav-link" title="View source repository on GitHub" aria-label="View source repository on GitHub">
+        <i class="fa-brands fa-github"></i>
+      </a>
+    </li>
+  {%- endif %}
+{% endblock %}

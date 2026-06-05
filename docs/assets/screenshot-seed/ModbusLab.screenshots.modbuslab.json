@@ -1,0 +1,243 @@
+{
+  "Servers": [
+    {
+      "Id": "11111111-1111-1111-1111-111111111111",
+      "Name": "Factory simulator",
+      "BindAddress": "127.0.0.1",
+      "Port": 1502,
+      "UnitId": 1,
+      "AddressBase": 0,
+      "ShowClassicAddresses": false,
+      "ByteOrder": "BigEndian",
+      "WordOrder": "HighWordFirst",
+      "WriteMode": "Normal",
+      "ReactionTriggerScope": "ClientWritesOnly",
+      "ResponseDelayMs": 12,
+      "MaxRequestsPerSecond": 0,
+      "LogCapacity": 500,
+      "WasRunningOnShutdown": false,
+      "StartupMemoryMode": "KeepLastState",
+      "Memory": {
+        "Coils": [
+          true, false, false, true, false, false, true, false, false, true,
+          false, false, true, false, false, true, false, false, true, false
+        ],
+        "DiscreteInputs": [
+          true, false, false, false, true, false, false, false, true, false,
+          false, false, true, false, false, false, true, false, false, false
+        ],
+        "HoldingRegisters": [
+          1000, 1007, 1014, 1021, 1028, 1035, 1042, 1049, 1056, 1063,
+          16712, 0, 1084, 1091, 1098, 1105, 1112, 1119, 1126, 1133,
+          20299, 0, 0, 0, 1168, 1175, 1182, 1189, 1196, 1203,
+          1210, 1217, 1224, 1231, 1238, 1245, 1252, 1259, 1266, 1273
+        ],
+        "InputRegisters": [
+          2000, 2011, 2022, 2033, 2044, 2055, 2066, 2077, 2088, 2099,
+          2110, 2121, 2132, 2143, 2154, 2165, 2176, 2187, 2198, 2209,
+          2220, 2231, 2242, 2253, 2264, 2275, 2286, 2297, 2308, 2319,
+          2330, 2341, 2352, 2363, 2374, 2385, 2396, 2407, 2418, 2429
+        ]
+      },
+      "StartupSnapshot": null,
+      "SimulationRules": [
+        {
+          "Enabled": true,
+          "Area": "HoldingRegisters",
+          "StartAddress": 0,
+          "Count": 1,
+          "Mode": "Counter",
+          "PeriodMs": 1000,
+          "Minimum": 1000,
+          "Maximum": 1200,
+          "Step": 5
+        },
+        {
+          "Enabled": true,
+          "Area": "Coils",
+          "StartAddress": 4,
+          "Count": 1,
+          "Mode": "Toggle",
+          "PeriodMs": 500,
+          "Minimum": 0,
+          "Maximum": 1,
+          "Step": 1
+        },
+        {
+          "Enabled": true,
+          "Area": "InputRegisters",
+          "StartAddress": 30,
+          "Count": 1,
+          "Mode": "Random",
+          "PeriodMs": 750,
+          "Minimum": 20,
+          "Maximum": 80,
+          "Step": 1
+        }
+      ],
+      "FaultRules": [
+        {
+          "Enabled": true,
+          "Name": "Slow reads on diagnostics range",
+          "FunctionCode": 3,
+          "StartAddress": 400,
+          "EndAddress": 430,
+          "DelayMs": 750,
+          "ExceptionCode": 0,
+          "DropConnection": false
+        },
+        {
+          "Enabled": true,
+          "Name": "Reject maintenance writes",
+          "FunctionCode": 16,
+          "StartAddress": 900,
+          "EndAddress": 920,
+          "DelayMs": 0,
+          "ExceptionCode": 2,
+          "DropConnection": false
+        },
+        {
+          "Enabled": false,
+          "Name": "Drop legacy client",
+          "FunctionCode": 0,
+          "StartAddress": 0,
+          "EndAddress": 9999,
+          "DelayMs": 0,
+          "ExceptionCode": 0,
+          "DropConnection": true
+        }
+      ],
+      "WriteReactionRules": [
+        {
+          "Enabled": true,
+          "Name": "Reset alarm acknowledgement",
+          "TriggerKind": "Address",
+          "TriggerArea": "HoldingRegisters",
+          "TriggerAddress": 100,
+          "TriggerWatchName": "",
+          "MatchValue": "1",
+          "MatchOperator": "Equals",
+          "Action": "WriteValue",
+          "TargetKind": "Address",
+          "TargetArea": "Coils",
+          "TargetAddress": 8,
+          "TargetWatchName": "",
+          "Value": "0",
+          "DelayMs": 0
+        },
+        {
+          "Enabled": true,
+          "Name": "Mirror start command",
+          "TriggerKind": "Address",
+          "TriggerArea": "Coils",
+          "TriggerAddress": 0,
+          "TriggerWatchName": "",
+          "MatchValue": "true",
+          "MatchOperator": "Equals",
+          "Action": "WriteValue",
+          "TargetKind": "Address",
+          "TargetArea": "HoldingRegisters",
+          "TargetAddress": 120,
+          "TargetWatchName": "",
+          "Value": "1",
+          "DelayMs": 100
+        },
+        {
+          "Enabled": true,
+          "Name": "Increment batch counter",
+          "TriggerKind": "Address",
+          "TriggerArea": "HoldingRegisters",
+          "TriggerAddress": 130,
+          "TriggerWatchName": "",
+          "MatchValue": "",
+          "MatchOperator": "Equals",
+          "Action": "IncrementRegister",
+          "TargetKind": "Address",
+          "TargetArea": "HoldingRegisters",
+          "TargetAddress": 131,
+          "TargetWatchName": "",
+          "Value": "1",
+          "DelayMs": 0
+        }
+      ],
+      "WatchItems": [
+        {
+          "Enabled": true,
+          "Name": "Line speed",
+          "Area": "HoldingRegisters",
+          "Address": 0,
+          "DataType": "UInt16",
+          "Count": 1,
+          "StringFormat": "ASCII, 2 chars/register"
+        },
+        {
+          "Enabled": true,
+          "Name": "Temperature",
+          "Area": "HoldingRegisters",
+          "Address": 10,
+          "DataType": "Float32",
+          "Count": 2,
+          "StringFormat": "ASCII, 2 chars/register"
+        },
+        {
+          "Enabled": true,
+          "Name": "Pump enabled",
+          "Area": "Coils",
+          "Address": 0,
+          "DataType": "Bool",
+          "Count": 1,
+          "StringFormat": "ASCII, 2 chars/register"
+        },
+        {
+          "Enabled": true,
+          "Name": "Status text",
+          "Area": "HoldingRegisters",
+          "Address": 20,
+          "DataType": "String",
+          "Count": 4,
+          "StringFormat": "ASCII, 2 chars/register"
+        }
+      ]
+    }
+  ],
+  "ThemeMode": "Light",
+  "AddressBase": 0,
+  "ShowClassicAddresses": false,
+  "UseLastRecordValuesForNewRows": true,
+  "UiState": {
+    "MainSplitterDistance": 300,
+    "MemorySplitterDistance": 520,
+    "SelectedTab": "Memory",
+    "MemoryStartAddress": 0,
+    "MemoryEndAddress": 49,
+    "WindowLeft": 120,
+    "WindowTop": 80,
+    "WindowWidth": 1440,
+    "WindowHeight": 900,
+    "WindowMaximized": false,
+    "LogBytesWindowLeft": 0,
+    "LogBytesWindowTop": 0,
+    "LogBytesWindowWidth": 620,
+    "LogBytesWindowHeight": 520,
+    "LogBytesWindowPlacementSaved": false,
+    "ReactionEditorWindowLeft": 0,
+    "ReactionEditorWindowTop": 0,
+    "ReactionEditorWindowWidth": 760,
+    "ReactionEditorWindowHeight": 720,
+    "ReactionEditorWindowPlacementSaved": false,
+    "SimulationEditorWindowLeft": 0,
+    "SimulationEditorWindowTop": 0,
+    "SimulationEditorWindowWidth": 660,
+    "SimulationEditorWindowHeight": 620,
+    "SimulationEditorWindowPlacementSaved": false,
+    "FaultEditorWindowLeft": 0,
+    "FaultEditorWindowTop": 0,
+    "FaultEditorWindowWidth": 660,
+    "FaultEditorWindowHeight": 620,
+    "FaultEditorWindowPlacementSaved": false,
+    "GridColumnWidths": {},
+    "GridColumnLayouts": {},
+    "GridHiddenColumns": {},
+    "GridFrozenColumnCounts": {}
+  }
+}

@@ -1,0 +1,156 @@
+<ui:FluentWindow x:Class="ModbusLab.ReactionEditorWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 Title="Reaction"
+                 Width="760"
+                 Height="720"
+                 MinWidth="620"
+                 MinHeight="560"
+                 WindowStyle="None"
+                 WindowStartupLocation="CenterOwner"
+                 ExtendsContentIntoTitleBar="True"
+                 Background="{DynamicResource ApplicationBackgroundBrush}">
+    <Grid Background="{DynamicResource ApplicationBackgroundBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="48" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar x:Name="ReactionTitleBar"
+                     Grid.Row="0"
+                     Title="Reaction"
+                     Icon="{ui:ImageIcon 'pack://application:,,,/Assets/ModbusLab.ico'}"
+                     FontSize="15.5"
+                     ShowMinimize="False"
+                     ShowMaximize="True"
+                     ShowClose="True" />
+
+        <Grid Grid.Row="1" Margin="20,14,20,20">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="0,0,16,0">
+                    <Border Padding="14" CornerRadius="8" Background="{DynamicResource ControlFillColorSecondaryBrush}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="42" />
+                                <RowDefinition Height="42" />
+                            </Grid.RowDefinitions>
+
+                            <ui:TextBlock Text="Name" VerticalAlignment="Center" />
+                            <TextBox x:Name="NameText" Grid.Column="1" VerticalContentAlignment="Center" />
+
+                            <ui:TextBlock Grid.Row="1" Text="Enabled" VerticalAlignment="Center" />
+                            <ui:ToggleSwitch x:Name="EnabledSwitch" Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+
+                    <Border Margin="0,12,0,0" Padding="14" CornerRadius="8" Background="{DynamicResource ControlFillColorSecondaryBrush}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="42" />
+                                <RowDefinition Height="42" />
+                                <RowDefinition Height="42" />
+                                <RowDefinition Height="42" />
+                                <RowDefinition Height="42" />
+                                <RowDefinition Height="42" />
+                            </Grid.RowDefinitions>
+
+                            <ui:TextBlock Text="Trigger" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12" />
+
+                            <ui:TextBlock Grid.Row="1" Text="Source" VerticalAlignment="Center" />
+                            <ComboBox x:Name="TriggerKindCombo" Grid.Row="1" Grid.Column="1" SelectionChanged="TriggerKindCombo_SelectionChanged" />
+
+                            <ui:TextBlock x:Name="TriggerWatchLabel" Grid.Row="2" Text="Watch" VerticalAlignment="Center" />
+                            <ComboBox x:Name="TriggerWatchCombo" Grid.Row="2" Grid.Column="1" DisplayMemberPath="Name" SelectionChanged="TriggerWatchCombo_SelectionChanged" />
+
+                            <ui:TextBlock x:Name="TriggerAreaLabel" Grid.Row="3" Text="Area" VerticalAlignment="Center" />
+                            <ComboBox x:Name="TriggerAreaCombo" Grid.Row="3" Grid.Column="1" SelectionChanged="TriggerAreaCombo_SelectionChanged" />
+
+                            <ui:TextBlock x:Name="TriggerAddressLabel" Grid.Row="4" Text="Address" VerticalAlignment="Center" />
+                            <ui:NumberBox x:Name="TriggerAddressNumber" Grid.Row="4" Grid.Column="1" Height="36" Minimum="0" Maximum="9999" MaxDecimalPlaces="0" />
+
+                            <ui:TextBlock Grid.Row="5" Text="Condition" VerticalAlignment="Center" />
+                            <ComboBox x:Name="MatchOperatorCombo" Grid.Row="5" Grid.Column="1" SelectionChanged="MatchOperatorCombo_SelectionChanged" />
+
+                            <ui:TextBlock x:Name="MatchValueLabel" Grid.Row="6" Text="Expected value" VerticalAlignment="Center" />
+                            <Grid Grid.Row="6" Grid.Column="1">
+                                <ui:NumberBox x:Name="MatchValueNumber" Height="36" Minimum="0" Maximum="65535" MaxDecimalPlaces="0" />
+                                <ComboBox x:Name="MatchBitValueCombo" Visibility="Collapsed" />
+                                <TextBox x:Name="MatchStringValueText" Visibility="Collapsed" VerticalContentAlignment="Center" />
+                            </Grid>
+                        </Grid>
+                    </Border>
+
+                    <Border Margin="0,12,0,0" Padding="14" CornerRadius="8" Background="{DynamicResource ControlFillColorSecondaryBrush}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="42" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="42" />
+                                <RowDefinition Height="42" />
+                                <RowDefinition Height="42" />
+                                <RowDefinition Height="42" />
+                                <RowDefinition Height="42" />
+                                <RowDefinition Height="42" />
+                            </Grid.RowDefinitions>
+
+                            <ui:TextBlock Text="Effect" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12" />
+
+                            <ui:TextBlock Grid.Row="1" Text="Action" VerticalAlignment="Center" />
+                            <ComboBox x:Name="ActionCombo" Grid.Row="1" Grid.Column="1" SelectionChanged="ActionCombo_SelectionChanged" />
+
+                            <ui:TextBlock x:Name="ActionDescriptionText" Grid.Row="2" Grid.Column="1" Margin="0,2,0,10" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+
+                            <ui:TextBlock x:Name="TargetKindLabel" Grid.Row="3" Text="Target source" VerticalAlignment="Center" />
+                            <ComboBox x:Name="TargetKindCombo" Grid.Row="3" Grid.Column="1" SelectionChanged="TargetKindCombo_SelectionChanged" />
+
+                            <ui:TextBlock x:Name="TargetWatchLabel" Grid.Row="4" Text="Target watch" VerticalAlignment="Center" />
+                            <ComboBox x:Name="TargetWatchCombo" Grid.Row="4" Grid.Column="1" DisplayMemberPath="Name" SelectionChanged="TargetWatchCombo_SelectionChanged" />
+
+                            <ui:TextBlock x:Name="TargetAreaLabel" Grid.Row="5" Text="Target area" VerticalAlignment="Center" />
+                            <ComboBox x:Name="TargetAreaCombo" Grid.Row="5" Grid.Column="1" SelectionChanged="TargetAreaCombo_SelectionChanged" />
+
+                            <ui:TextBlock x:Name="TargetAddressLabel" Grid.Row="6" Text="Target address" VerticalAlignment="Center" />
+                            <ui:NumberBox x:Name="TargetAddressNumber" Grid.Row="6" Grid.Column="1" Height="36" Minimum="0" Maximum="9999" MaxDecimalPlaces="0" />
+
+                            <ui:TextBlock x:Name="ValueLabel" Grid.Row="7" Text="Value" VerticalAlignment="Center" />
+                            <Grid Grid.Row="7" Grid.Column="1">
+                                <ui:NumberBox x:Name="ValueNumber" Height="36" Minimum="0" Maximum="65535" MaxDecimalPlaces="0" />
+                                <ComboBox x:Name="ValueBitCombo" Visibility="Collapsed" />
+                                <TextBox x:Name="ValueText" Visibility="Collapsed" VerticalContentAlignment="Center" />
+                            </Grid>
+
+                            <ui:TextBlock Grid.Row="8" Text="Delay ms" VerticalAlignment="Center" />
+                            <ui:NumberBox x:Name="DelayNumber" Grid.Row="8" Grid.Column="1" Height="36" Minimum="0" Maximum="600000" MaxDecimalPlaces="0" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+                <ui:Button Content="Save" Width="100" Height="36" Appearance="Primary" Margin="0,0,8,0" Click="Save_Click" />
+                <ui:Button Content="Cancel" Width="100" Height="36" Click="Cancel_Click" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</ui:FluentWindow>

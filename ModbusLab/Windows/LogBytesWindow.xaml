@@ -1,0 +1,56 @@
+<ui:FluentWindow x:Class="ModbusLab.LogBytesWindow"
+                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                 xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+                 Title="Log bytes"
+                 Width="620"
+                 Height="520"
+                 MinWidth="500"
+                 MinHeight="360"
+                 WindowStyle="None"
+                 WindowStartupLocation="CenterOwner"
+                 ExtendsContentIntoTitleBar="True"
+                 Background="{DynamicResource ApplicationBackgroundBrush}">
+    <Grid Background="{DynamicResource ApplicationBackgroundBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="48" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar x:Name="LogBytesTitleBar"
+                     Grid.Row="0"
+                     Title="Log bytes"
+                     Icon="{ui:ImageIcon 'pack://application:,,,/Assets/ModbusLab.ico'}"
+                     FontSize="15.5"
+                     ShowMinimize="False"
+                     ShowMaximize="True"
+                     ShowClose="True" />
+
+        <Grid Grid.Row="1" Margin="16,12,16,16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TextBox x:Name="BytesText"
+                     FontFamily="Consolas"
+                     FontSize="13"
+                     IsReadOnly="True"
+                     TextWrapping="NoWrap"
+                     AcceptsReturn="True"
+                     VerticalScrollBarVisibility="Auto"
+                     HorizontalScrollBarVisibility="Auto"
+                     Background="{DynamicResource ControlFillColorDefaultBrush}"
+                     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                     BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                     Padding="12" />
+
+            <ui:Button Grid.Row="1"
+                       Content="Copy"
+                       Icon="{ui:SymbolIcon Copy20}"
+                       HorizontalAlignment="Right"
+                       Margin="0,12,0,0"
+                       Click="Copy_Click" />
+        </Grid>
+    </Grid>
+</ui:FluentWindow>

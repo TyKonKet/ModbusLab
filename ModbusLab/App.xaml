@@ -1,0 +1,28 @@
+<Application x:Class="ModbusLab.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ui:ThemesDictionary Theme="Light" />
+                <ui:ControlsDictionary />
+            </ResourceDictionary.MergedDictionaries>
+
+            <SolidColorBrush x:Key="ModbusReadBrush" Color="#2E7D32" />
+            <SolidColorBrush x:Key="ModbusWriteBrush" Color="#B26A00" />
+            <SolidColorBrush x:Key="ModbusReadCoilsBrush" Color="#2F8F46" />
+            <SolidColorBrush x:Key="ModbusReadDiscreteInputsBrush" Color="#167C68" />
+            <SolidColorBrush x:Key="ModbusReadHoldingRegistersBrush" Color="#4E8D21" />
+            <SolidColorBrush x:Key="ModbusReadInputRegistersBrush" Color="#1C6F8C" />
+            <SolidColorBrush x:Key="ModbusWriteCoilsBrush" Color="#9A7500" />
+            <SolidColorBrush x:Key="ModbusWriteHoldingRegistersBrush" Color="#B25A00" />
+            <SolidColorBrush x:Key="ModbusWriteMaskRegisterBrush" Color="#B8482D" />
+            <SolidColorBrush x:Key="ModbusUnknownFunctionBrush" Color="#737373" />
+            <SolidColorBrush x:Key="MemoryReadIndicatorBrush" Color="#2E7D32" />
+            <SolidColorBrush x:Key="MemoryWriteIndicatorBrush" Color="#B26A00" />
+            <ui:ContextMenuLoader x:Key="ContextMenuLoader" />
+
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

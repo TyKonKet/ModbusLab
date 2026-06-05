@@ -1,0 +1,54 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<OutputType>WinExe</OutputType>
+		<TargetFramework>net11.0-windows</TargetFramework>
+		<RuntimeIdentifiers>win-x64;win-x86</RuntimeIdentifiers>
+		<Nullable>enable</Nullable>
+		<UseWPF>true</UseWPF>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<LangVersion>preview</LangVersion>
+		<ApplicationIcon>Assets\ModbusLab.ico</ApplicationIcon>
+		<ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+		<ApplicationManifest>app.manifest</ApplicationManifest>
+		<AssemblyTitle>ModbusLab</AssemblyTitle>
+		<Product>ModbusLab</Product>
+		<Description>Modbus TCP server laboratory for simulation, diagnostics, and testing.</Description>
+		<PackageLicenseFile>LICENSE</PackageLicenseFile>
+		<Authors>TyKonKet</Authors>
+		<Company>TyKonLab</Company>
+		<Copyright>Copyright © 2026 TyKonLab</Copyright>
+		<Version>1.0.0</Version>
+		<AssemblyVersion>1.0.0.0</AssemblyVersion>
+		<FileVersion>1.0.0.0</FileVersion>
+		<InformationalVersion>1.0.0</InformationalVersion>
+	</PropertyGroup>
+
+	<ItemGroup>
+	  <PackageReference Include="WPF-UI" Version="4.3.0" />
+	</ItemGroup>
+
+	<ItemGroup>
+	  <Resource Include="Assets\ModbusLab.ico" />
+	</ItemGroup>
+
+	<ItemGroup>
+	  <None Include="..\LICENSE" Pack="true" PackagePath="" />
+	</ItemGroup>
+
+	<ItemGroup>
+	  <Compile Update="Views\MainWindow.xaml.cs">
+	    <DependentUpon>MainWindow.xaml</DependentUpon>
+	  </Compile>
+	  <Compile Update="Views\MainWindow.*.xaml.cs">
+	    <DependentUpon>MainWindow.xaml</DependentUpon>
+	  </Compile>
+	  <Compile Update="Windows\*.xaml.cs">
+	    <DependentUpon>%(Filename)</DependentUpon>
+	  </Compile>
+	  <Compile Update="Runtime\ModbusTcpServer.*.cs">
+	    <DependentUpon>ModbusTcpServer.cs</DependentUpon>
+	  </Compile>
+	</ItemGroup>
+
+</Project>

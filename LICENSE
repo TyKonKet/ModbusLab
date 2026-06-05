@@ -1,0 +1,102 @@
+ModbusLab Source Available License 1.0
+
+Copyright (c) 2026 TyKonLab
+
+This license governs the ModbusLab source code, build files, documentation,
+and project-owned assets made available in the official TyKonLab repository
+(the "Software"). Third-party dependencies remain governed by their own
+licenses.
+
+1. License Grant
+
+TyKonLab grants you a non-exclusive, worldwide, royalty-free license to:
+
+- view, copy, and modify the Software;
+- build the Software from source code;
+- run and use the Software for any purpose, including production use;
+- make internal copies for backup, archival, development, testing, and
+  deployment purposes; and
+- distribute Modified Versions, subject to the conditions below.
+
+2. Modified Versions
+
+A "Modified Version" is a version of the Software that contains meaningful
+changes to source code, functionality, behavior, user interface, integrations,
+packaging, or branding. Changes limited to version numbers, metadata, build
+timestamps, copyright notices, license text, or removal of attribution are not
+meaningful changes for this purpose.
+
+You may distribute Modified Versions if you comply with all of these
+conditions:
+
+- the Modified Version must be clearly identified as unofficial and not
+  endorsed by TyKonLab;
+- the Modified Version must use a product name, icon, logo, signing identity,
+  package identity, installer identity, update channel, and release channel
+  that are clearly distinguishable from the official ModbusLab distribution;
+- you must not use TyKonLab trademarks, logos, trade dress, signing
+  certificates, package identities, store listings, release channels, or update
+  infrastructure except for accurate nominative references such as "based on
+  ModbusLab";
+- you must preserve this license and copyright notices in the source code and
+  documentation you distribute; and
+- you must describe the material changes you made.
+
+3. Restrictions
+
+You may not, without prior written permission from TyKonLab:
+
+- distribute unmodified copies of the Software to third parties;
+- distribute builds, installers, packages, archives, or binaries that are
+  unmodified or substantially identical to the official ModbusLab distribution;
+- sell, resell, sublicense, rent, lease, or commercially redistribute the
+  official ModbusLab distribution;
+- present any third-party build as an official ModbusLab build;
+- use the names "TyKonLab" or "ModbusLab", or any TyKonLab logo, icon, or
+  branding, in a way that suggests sponsorship, endorsement, or official
+  distribution by TyKonLab; or
+- remove or obscure license, copyright, or attribution notices from the
+  Software.
+
+4. Official Builds
+
+Only TyKonLab may distribute official ModbusLab builds, installers, packages,
+store listings, update feeds, and release artifacts. TyKonLab may provide
+official prebuilt binaries for free, for a fee, or not at all, at its sole
+discretion.
+
+This license does not require TyKonLab to provide free prebuilt binaries. You
+may still build and use the Software from source code under this license.
+
+5. Contributions
+
+Unless you and TyKonLab agree otherwise in writing, any contribution submitted
+to an official TyKonLab repository is licensed to TyKonLab and to recipients of
+the Software under this license.
+
+6. No Trademark License
+
+Except for the limited nominative reference permitted above, this license does
+not grant you any right to use TyKonLab trademarks, names, logos, icons,
+product names, domain names, signing certificates, or other brand identifiers.
+
+7. Termination
+
+If you violate this license, your rights under this license terminate
+automatically. Rights may be reinstated only by TyKonLab in writing or by
+curing the violation within 30 days after receiving written notice from
+TyKonLab, provided this is your first violation of this license.
+
+8. Disclaimer of Warranty
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, NON-INFRINGEMENT, AND TITLE. YOU ARE SOLELY
+RESPONSIBLE FOR DETERMINING WHETHER THE SOFTWARE IS SUITABLE FOR YOUR USE.
+
+9. Limitation of Liability
+
+TO THE MAXIMUM EXTENT PERMITTED BY LAW, TYKONLAB AND ITS CONTRIBUTORS WILL NOT
+BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+CONTRACT, TORT, OR OTHERWISE, ARISING FROM, OUT OF, OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

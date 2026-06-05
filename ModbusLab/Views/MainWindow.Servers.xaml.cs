@@ -1,0 +1,333 @@
+using ModbusLab.Models;
+using ModbusLab.Services;
+using ModbusLab.ViewModels;
+using System.ComponentModel;
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Threading;
+
+namespace ModbusLab;
+
+public partial class MainWindow
+{
+    private void RegisterSettingsChangeTracking()
+    {
+        NameText.TextChanged += SettingsInput_Changed;
+        BindText.TextChanged += SettingsInput_Changed;
+        UnitIdText.TextChanged += SettingsInput_Changed;
+        ByteOrderCombo.SelectionChanged += SettingsInput_Changed;
+        WordOrderCombo.SelectionChanged += SettingsInput_Changed;
+        WriteModeCombo.SelectionChanged += SettingsInput_Changed;
+        StartupMemoryCombo.SelectionChanged += SettingsInput_Changed;
+        PortNumber.ValueChanged += SettingsNumber_Changed;
+        DelayNumber.ValueChanged += SettingsNumber_Changed;
+        MaxRpsNumber.ValueChanged += SettingsNumber_Changed;
+    }
+
+    private void SettingsInput_Changed(object sender, RoutedEventArgs e) => UpdateSettingsPendingBadge();
+
+    private void SettingsNumber_Changed(object sender, Wpf.Ui.Controls.NumberBoxValueChangedEventArgs e) => UpdateSettingsPendingBadge();
+
+    private void UpdateSettingsPendingBadge()
+    {
+        if (_loadingSettings || SelectedRuntime is not { } runtime)
+        {
+            SettingsPendingBadge.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var profile = runtime.Profile;
+        var pending =
+            !string.Equals(profile.Name, NormalizeRequiredText(NameText.Text, "Server"), StringComparison.Ordinal) ||
+            !string.Equals(profile.BindAddress, NormalizeRequiredText(BindText.Text, "0.0.0.0"), StringComparison.Ordinal) ||
+            profile.Port != ReadNumberBoxValueOrDefault(PortNumber, profile.Port) ||
+            profile.UnitId != ParseNullableIntOrDefault(UnitIdText.Text, profile.UnitId) ||
+            profile.ByteOrder != ParseEnumOrDefault(ByteOrderCombo.SelectedItem, profile.ByteOrder) ||
+            profile.WordOrder != ParseEnumOrDefault(WordOrderCombo.SelectedItem, profile.WordOrder) ||
+            profile.WriteMode != ParseEnumOrDefault(WriteModeCombo.SelectedItem, profile.WriteMode) ||
+            profile.StartupMemoryMode != ParseEnumOrDefault(StartupMemoryCombo.SelectedItem, profile.StartupMemoryMode) ||
+            profile.ResponseDelayMs != ReadNumberBoxValueOrDefault(DelayNumber, profile.ResponseDelayMs) ||
+            profile.MaxRequestsPerSecond != ReadNumberBoxValueOrDefault(MaxRpsNumber, profile.MaxRequestsPerSecond);
+
+        SettingsPendingBadge.Visibility = pending ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void Window_Loaded(object sender, RoutedEventArgs e)
+    {
+        var options = AppRuntimeOptions.Current;
+        WpfThemeService.Apply(options.ResolveTheme(_viewModel.Project.EffectiveThemeMode), this);
+
+        if (options.StartSelectedServer && SelectedRuntime is { } selectedRuntime)
+        {
+            var error = await _viewModel.StartRuntimeAsync(selectedRuntime);
+            if (!string.IsNullOrWhiteSpace(error))
+            {
+                await ModernDialog.ErrorAsync(this, "Start failed", error);
+            }
+
+            ApplyRequestedSimulationState(selectedRuntime);
+            RefreshInstanceList();
+            RefreshLiveViews();
+            if (options.SelectDemoRow)
+            {
+                await Dispatcher.InvokeAsync(SelectDemoRowForCurrentPage, DispatcherPriority.ContextIdle);
+            }
+        }
+
+        if (options.SkipRestoreRunning)
+        {
+            return;
+        }
+
+        var candidates = _viewModel.Runtimes.Values.Where(x => x.Profile.WasRunningOnShutdown).ToList();
+        if (candidates.Count == 0)
+        {
+            return;
+        }
+
+        var text = "Start the server instances that were running when ModbusLab was closed?\r\n\r\n" +
+                   string.Join("\r\n", candidates.Select(x => $"{x.Profile.Name}  {x.Profile.Endpoint}"));
+        if (!await ModernDialog.ConfirmAsync(this, "Restore running servers", text, "Start servers", "Skip"))
+        {
+            foreach (var runtime in candidates)
+            {
+                runtime.Profile.WasRunningOnShutdown = false;
+            }
+
+            _viewModel.SaveNow();
+            return;
+        }
+
+        foreach (var runtime in candidates)
+        {
+            var error = await _viewModel.StartRuntimeAsync(runtime);
+            if (!string.IsNullOrWhiteSpace(error))
+            {
+                await ModernDialog.ErrorAsync(this, "Start failed", error);
+            }
+
+            ApplyRequestedSimulationState(runtime);
+        }
+
+        RefreshInstanceList();
+        RefreshLiveViews();
+    }
+
+    private void Window_Closing(object? sender, CancelEventArgs e)
+    {
+        SaveUiState();
+        WpfThemeService.Unwatch(this);
+        foreach (var runtime in _viewModel.Runtimes.Values)
+        {
+            runtime.Profile.WasRunningOnShutdown = runtime.Server.IsRunning;
+            runtime.Server.Stop();
+            runtime.Simulator.Stop();
+        }
+
+        _viewModel.SaveNow();
+    }
+
+    private void RefreshInstanceList()
+    {
+        var selectedId = SelectedRuntime?.Profile.Id;
+        _viewModel.RefreshInstanceList(selectedId);
+        InstancesList.SelectedItem = selectedId.HasValue
+            ? _viewModel.Instances.FirstOrDefault(x => x.Runtime.Profile.Id == selectedId.Value)
+            : null;
+    }
+
+    private void InstancesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        ClearLiveUpdateFreezes();
+        _viewModel.SelectedRuntime = (InstancesList.SelectedItem as ServerInstanceViewModel)?.Runtime;
+        LoadSelectedSettings();
+        RefreshMemoryGrid();
+        RefreshLiveViews();
+    }
+
+    private void LoadSelectedSettings()
+    {
+        _loadingSettings = true;
+        try
+        {
+            if (SelectedRuntime is not { } runtime)
+            {
+                return;
+            }
+
+            var profile = runtime.Profile;
+            NameText.Text = profile.Name;
+            BindText.Text = profile.BindAddress;
+            PortNumber.Value = profile.Port;
+            UnitIdText.Text = profile.UnitId?.ToString(CultureInfo.InvariantCulture) ?? "";
+            ByteOrderCombo.SelectedItem = profile.ByteOrder.ToString();
+            WordOrderCombo.SelectedItem = profile.WordOrder.ToString();
+            WriteModeCombo.SelectedItem = profile.WriteMode.ToString();
+            StartupMemoryCombo.SelectedItem = profile.StartupMemoryMode.ToString();
+            ReactionTriggerScopeCombo.SelectedItem = FormatReactionTriggerScope(profile.ReactionTriggerScope);
+            DelayNumber.Value = profile.ResponseDelayMs;
+            MaxRpsNumber.Value = profile.MaxRequestsPerSecond;
+            SettingsEditor.IsEnabled = !runtime.Server.IsRunning;
+        }
+        finally
+        {
+            _loadingSettings = false;
+            UpdateSettingsPendingBadge();
+        }
+    }
+
+    private async void ApplySettings_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedRuntime is not { } runtime || _loadingSettings)
+        {
+            return;
+        }
+
+        if (runtime.Server.IsRunning)
+        {
+            await ModernDialog.InfoAsync(this, "Server running", "Stop this server before changing endpoint/settings.");
+            LoadSelectedSettings();
+            return;
+        }
+
+        try
+        {
+            var profile = runtime.Profile;
+            profile.Name = string.IsNullOrWhiteSpace(NameText.Text) ? "Server" : NameText.Text.Trim();
+            profile.BindAddress = string.IsNullOrWhiteSpace(BindText.Text) ? "0.0.0.0" : BindText.Text.Trim();
+            profile.Port = ReadNumberBoxValue(PortNumber, 1, 65535, "Port");
+            profile.UnitId = string.IsNullOrWhiteSpace(UnitIdText.Text) ? null : ParseInt(UnitIdText.Text, 0, 255, "Unit ID");
+            profile.ByteOrder = Enum.Parse<ByteOrderMode>(ByteOrderCombo.SelectedItem?.ToString() ?? ByteOrderMode.BigEndian.ToString());
+            profile.WordOrder = Enum.Parse<WordOrderMode>(WordOrderCombo.SelectedItem?.ToString() ?? WordOrderMode.HighWordFirst.ToString());
+            profile.WriteMode = Enum.Parse<ModbusWriteMode>(WriteModeCombo.SelectedItem?.ToString() ?? ModbusWriteMode.Normal.ToString());
+            profile.StartupMemoryMode = Enum.Parse<StartupMemoryMode>(StartupMemoryCombo.SelectedItem?.ToString() ?? StartupMemoryMode.KeepLastState.ToString());
+            profile.ResponseDelayMs = ReadNumberBoxValue(DelayNumber, 0, 60_000, "Global delay ms");
+            profile.MaxRequestsPerSecond = ReadNumberBoxValue(MaxRpsNumber, 0, 100_000, "Max RPS");
+
+            RefreshInstanceList();
+            _viewModel.SaveNow();
+            await Dispatcher.InvokeAsync(LoadSelectedSettings);
+            UpdateSettingsPendingBadge();
+        }
+        catch (Exception ex)
+        {
+            await ModernDialog.WarningAsync(this, "Invalid settings", ex.Message);
+        }
+    }
+
+    private void NumericTextBox_PreviewTextInput(object sender, TextCompositionEventArgs e)
+    {
+        e.Handled = e.Text.Any(c => !char.IsDigit(c));
+    }
+
+    private static void NumericTextBox_OnPaste(object sender, DataObjectPastingEventArgs e)
+    {
+        if (!e.DataObject.GetDataPresent(DataFormats.Text))
+        {
+            e.CancelCommand();
+            return;
+        }
+
+        var text = e.DataObject.GetData(DataFormats.Text) as string ?? "";
+        if (text.Any(c => !char.IsDigit(c)))
+        {
+            e.CancelCommand();
+        }
+    }
+
+    private async void StartSelected_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedRuntime is { } runtime)
+        {
+            var error = await _viewModel.StartRuntimeAsync(runtime);
+            if (!string.IsNullOrWhiteSpace(error))
+            {
+                await ModernDialog.ErrorAsync(this, "Start failed", error);
+            }
+
+            RefreshInstanceList();
+            RefreshLiveViews();
+            ApplyRequestedSimulationState(runtime);
+        }
+    }
+
+    private void StopSelected_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedRuntime is { } runtime)
+        {
+            _viewModel.StopRuntime(runtime);
+            RefreshInstanceList();
+            RefreshLiveViews();
+        }
+    }
+
+    private async void StartAll_Click(object sender, RoutedEventArgs e)
+    {
+        var errors = await _viewModel.StartAllAsync();
+        foreach (var error in errors)
+        {
+            await ModernDialog.ErrorAsync(this, "Start failed", error);
+        }
+
+        foreach (var runtime in _viewModel.Runtimes.Values)
+        {
+            ApplyRequestedSimulationState(runtime);
+        }
+
+        RefreshInstanceList();
+        RefreshLiveViews();
+    }
+
+    private void StopAll_Click(object sender, RoutedEventArgs e)
+    {
+        _viewModel.StopAll();
+        RefreshInstanceList();
+        RefreshLiveViews();
+    }
+
+    private void AddServer_Click(object sender, RoutedEventArgs e)
+    {
+        var runtime = _viewModel.AddServer();
+        InstancesList.SelectedItem = _viewModel.Instances.FirstOrDefault(x => x.Runtime.Profile.Id == runtime.Profile.Id);
+        SelectPage("Settings");
+    }
+
+    private void CloneServer_Click(object sender, RoutedEventArgs e)
+    {
+        var clone = _viewModel.CloneSelectedServer();
+        if (clone is null)
+        {
+            return;
+        }
+
+        InstancesList.SelectedItem = _viewModel.Instances.FirstOrDefault(x => x.Runtime.Profile.Id == clone.Profile.Id);
+    }
+
+    private void OpenServerSettings_Click(object sender, RoutedEventArgs e)
+    {
+        SelectPage("Settings");
+    }
+
+    private async void DeleteServer_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedRuntime is not { } runtime)
+        {
+            return;
+        }
+
+        if (!await ModernDialog.ConfirmAsync(this, "Delete server", $"Delete '{runtime.Profile.Name}'?", "Delete", "Cancel"))
+        {
+            return;
+        }
+
+        var next = _viewModel.DeleteSelectedServer();
+        InstancesList.SelectedItem = next is not null
+            ? _viewModel.Instances.FirstOrDefault(x => x.Runtime.Profile.Id == next.Profile.Id)
+            : null;
+    }
+}
+
+
+

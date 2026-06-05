@@ -1,0 +1,60 @@
+site_name: ModbusLab
+site_description: Modbus TCP server laboratory for simulation, diagnostics, and testing.
+site_author: TyKonLab
+site_url: https://tykonket.github.io/ModbusLab/
+repo_url: https://github.com/TyKonKet/ModbusLab
+repo_name: TyKonKet/ModbusLab
+edit_uri: edit/main/docs/
+copyright: Copyright &copy; 2026 TyKonLab
+docs_dir: ..
+site_dir: ../../site
+exclude_docs: |
+  config/*
+  overrides/*
+  assets/screenshot-seed/*
+
+theme:
+  name: mkdocs
+  custom_dir: ../overrides
+  language: en
+  logo: assets/modbuslab-icon.png
+  color_mode: auto
+  user_color_mode_toggle: true
+  nav_style: primary
+  navigation_depth: 3
+  highlightjs: true
+  hljs_languages:
+    - powershell
+    - yaml
+
+nav:
+  - Overview: index.md
+  - Getting Started: getting-started.md
+  - User Guide:
+      - Servers: user-guide/servers.md
+      - Table Controls: user-guide/tables.md
+      - Memory: user-guide/memory.md
+      - Watches: user-guide/watches.md
+      - Simulation: user-guide/simulation.md
+      - Fault Rules: user-guide/fault-rules.md
+      - Reactions: user-guide/reactions.md
+      - Traffic Analysis: user-guide/traffic.md
+      - Settings: user-guide/settings.md
+  - Troubleshooting: troubleshooting.md
+  - License: license.md
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - toc:
+      permalink: true
+
+extra_css:
+  - assets/stylesheets/site.css
+
+extra_javascript:
+  - assets/javascripts/image-lightbox.js
+
+plugins:
+  - search
