@@ -4,6 +4,7 @@ using ModbusLab.Services;
 using ModbusLab.ViewModels;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace ModbusLab;
@@ -71,7 +72,8 @@ public partial class MainWindow
 
         if (GetColumnKey(e.Column) == nameof(WatchItem.DisplayValue) &&
             e.Row.Item is WatchItem writeItem &&
-            e.EditingElement is TextBox textBox)
+            !writeItem.IsBoolType &&
+            FindDescendant<TextBox>(e.EditingElement) is { } textBox)
         {
             QueueWatchValueWrite(writeItem, textBox.Text);
             return;
@@ -88,6 +90,16 @@ public partial class MainWindow
         }
 
         QueueWatchValueRefresh(item);
+    }
+
+    private void WatchBoolValue_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not CheckBox { DataContext: WatchItem item } checkBox)
+        {
+            return;
+        }
+
+        QueueWatchValueWrite(item, checkBox.IsChecked == true ? "true" : "false");
     }
 
     private void QueueWatchValueRefresh(WatchItem? item)
@@ -128,6 +140,31 @@ public partial class MainWindow
                 _ = ModernDialog.WarningAsync(this, "Invalid watch value", ex.Message);
             }
         }), DispatcherPriority.Background);
+    }
+
+    private static T? FindDescendant<T>(DependencyObject? root)
+        where T : DependencyObject
+    {
+        if (root is null)
+        {
+            return null;
+        }
+
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match)
+            {
+                return match;
+            }
+
+            if (FindDescendant<T>(child) is { } descendant)
+            {
+                return descendant;
+            }
+        }
+
+        return null;
     }
 }
 

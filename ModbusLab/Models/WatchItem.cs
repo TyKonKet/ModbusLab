@@ -62,6 +62,8 @@ public sealed class WatchItem : INotifyPropertyChanged
             NormalizeCountForType();
             OnPropertyChanged(nameof(StringFormatDisplay));
             OnPropertyChanged(nameof(IsStringType));
+            OnPropertyChanged(nameof(IsBoolType));
+            OnPropertyChanged(nameof(DisplayBoolValue));
         }
     }
 
@@ -87,7 +89,13 @@ public sealed class WatchItem : INotifyPropertyChanged
     public string DisplayValue
     {
         get => _displayValue;
-        set => SetField(ref _displayValue, value ?? "");
+        set
+        {
+            if (SetField(ref _displayValue, value ?? ""))
+            {
+                OnPropertyChanged(nameof(DisplayBoolValue));
+            }
+        }
     }
 
     [JsonIgnore]
@@ -101,6 +109,22 @@ public sealed class WatchItem : INotifyPropertyChanged
 
     [JsonIgnore]
     public bool IsStringType => DataType == WatchDataTypes.String;
+
+    [JsonIgnore]
+    public bool IsBoolType => DataType == WatchDataTypes.Bool;
+
+    [JsonIgnore]
+    public bool? DisplayBoolValue
+    {
+        get => bool.TryParse(DisplayValue, out var value) ? value : null;
+        set
+        {
+            if (value.HasValue)
+            {
+                DisplayValue = value.Value ? "True" : "False";
+            }
+        }
+    }
 
     public WatchItem Clone()
     {

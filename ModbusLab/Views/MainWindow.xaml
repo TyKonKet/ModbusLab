@@ -18,6 +18,8 @@
                  Loaded="Window_Loaded"
                  Closing="Window_Closing">
     <ui:FluentWindow.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+
         <Style x:Key="GridTextColumnElementStyle" TargetType="{x:Type TextBlock}">
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Padding" Value="12,0" />
@@ -1575,7 +1577,54 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellEditingTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTextColumn Header="Value" Binding="{Binding DisplayValue, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" Width="*" MinWidth="140" ElementStyle="{StaticResource GridTextColumnElementStyle}" EditingElementStyle="{StaticResource GridTextColumnEditingElementStyle}" />
+                        <DataGridTemplateColumn Header="Value" SortMemberPath="DisplayValue" Width="*" MinWidth="140">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <TextBlock Text="{Binding DisplayValue}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="{x:Type TextBlock}" BasedOn="{StaticResource GridTextColumnElementStyle}">
+                                                    <Setter Property="TextAlignment" Value="Center" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsBoolType}" Value="True">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <CheckBox IsChecked="{Binding DisplayBoolValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                  Visibility="{Binding IsBoolType, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"
+                                                  Click="WatchBoolValue_Click" />
+                                    </Grid>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                            <DataGridTemplateColumn.CellEditingTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <TextBox Text="{Binding DisplayValue, Mode=TwoWay, UpdateSourceTrigger=LostFocus}">
+                                            <TextBox.Style>
+                                                <Style TargetType="{x:Type TextBox}" BasedOn="{StaticResource GridTextColumnEditingElementStyle}">
+                                                    <Setter Property="TextAlignment" Value="Center" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsBoolType}" Value="True">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBox.Style>
+                                        </TextBox>
+                                        <CheckBox IsChecked="{Binding DisplayBoolValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                  Visibility="{Binding IsBoolType, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"
+                                                  Click="WatchBoolValue_Click" />
+                                    </Grid>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellEditingTemplate>
+                        </DataGridTemplateColumn>
                     </ui:DataGrid.Columns>
                     <ui:DataGrid.ContextMenu>
                         <ContextMenu HasDropShadow="False" Opened="WatchContextMenu_Opened">
