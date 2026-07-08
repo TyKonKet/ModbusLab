@@ -261,6 +261,8 @@
                     <ContextMenu HasDropShadow="False">
                         <ui:MenuItem Header="Add server" Icon="{ui:SymbolIcon Add20}" Click="AddServer_Click" />
                         <ui:MenuItem Header="Clone selected server" Icon="{ui:SymbolIcon Copy20}" Click="CloneServer_Click" />
+                        <ui:MenuItem Header="Export selected server" Icon="{ui:SymbolIcon ArrowExportUp20}" Click="ExportServer_Click" />
+                        <ui:MenuItem Header="Import server" Icon="{ui:SymbolIcon ArrowImport20}" Click="ImportServer_Click" />
                         <ui:MenuItem Header="Delete selected server" Icon="{ui:SymbolIcon Delete20}" Click="DeleteServer_Click" />
                         <Separator />
                         <ui:MenuItem Header="Server settings" Icon="{ui:SymbolIcon Settings20}" Click="OpenServerSettings_Click" />

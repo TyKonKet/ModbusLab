@@ -10,7 +10,7 @@ public static class ProjectStore
     private const int MaxLogCapacity = 500;
     private static string? _configuredPath;
 
-    private static readonly JsonSerializerOptions Options = new()
+    public static JsonSerializerOptions JsonOptions { get; } = new()
     {
         WriteIndented = true,
         Converters = { new JsonStringEnumConverter() }
@@ -49,7 +49,7 @@ public static class ProjectStore
             }
 
             var json = File.ReadAllText(CurrentPath);
-            var model = JsonSerializer.Deserialize<ProjectModel>(json, Options) ?? ProjectModel.CreateDefault();
+            var model = JsonSerializer.Deserialize<ProjectModel>(json, JsonOptions) ?? ProjectModel.CreateDefault();
             if (model.Servers.Count == 0)
             {
                 model.Servers.Add(ServerProfile.CreateDefault("Server 1", "0.0.0.0", 502));
@@ -71,13 +71,16 @@ public static class ProjectStore
         }
     }
 
-    private static void NormalizeServer(ServerProfile server)
+    public static void NormalizeServer(ServerProfile server)
     {
         server.LogCapacity = Math.Clamp(server.LogCapacity, MinLogCapacity, MaxLogCapacity);
         server.SimulationRules ??= [];
         server.FaultRules ??= [];
         server.WriteReactionRules ??= [];
         server.WatchItems ??= [];
+        server.Memory ??= MemoryImage.CreateDefault();
+        server.Memory.EnsureDefaultSizes();
+        server.StartupSnapshot?.EnsureDefaultSizes();
     }
 
     public static void Save(ProjectModel model, bool createBackup = true)
@@ -98,7 +101,7 @@ public static class ProjectStore
             PruneBackups();
         }
 
-        var json = JsonSerializer.Serialize(model, Options);
+        var json = JsonSerializer.Serialize(model, JsonOptions);
         File.WriteAllText(CurrentPath, json);
     }
 

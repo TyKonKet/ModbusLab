@@ -1,8 +1,10 @@
 using ModbusLab.Models;
 using ModbusLab.Services;
 using ModbusLab.ViewModels;
+using Microsoft.Win32;
 using System.ComponentModel;
 using System.Globalization;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -303,6 +305,66 @@ public partial class MainWindow
         }
 
         InstancesList.SelectedItem = _viewModel.Instances.FirstOrDefault(x => x.Runtime.Profile.Id == clone.Profile.Id);
+    }
+
+    private async void ExportServer_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedRuntime is not { } runtime)
+        {
+            return;
+        }
+
+        var dialog = new SaveFileDialog
+        {
+            Title = "Export server",
+            Filter = ServerProfileTransfer.FileFilter,
+            DefaultExt = ServerProfileTransfer.FileExtension,
+            AddExtension = true,
+            FileName = ServerProfileTransfer.BuildDefaultFileName(runtime.Profile.Name)
+        };
+
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        try
+        {
+            ServerProfileTransfer.Export(runtime.Profile, dialog.FileName);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            await ModernDialog.ErrorAsync(this, "Export failed", ex.Message);
+        }
+    }
+
+    private async void ImportServer_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Import server",
+            Filter = ServerProfileTransfer.FileFilter,
+            DefaultExt = ServerProfileTransfer.FileExtension,
+            CheckFileExists = true,
+            Multiselect = false
+        };
+
+        if (dialog.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        try
+        {
+            var profile = ServerProfileTransfer.Import(dialog.FileName);
+            var runtime = _viewModel.ImportServer(profile);
+            InstancesList.SelectedItem = _viewModel.Instances.FirstOrDefault(x => x.Runtime.Profile.Id == runtime.Profile.Id);
+            SelectPage("Settings");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or InvalidDataException)
+        {
+            await ModernDialog.ErrorAsync(this, "Import failed", ex.Message);
+        }
     }
 
     private void OpenServerSettings_Click(object sender, RoutedEventArgs e)

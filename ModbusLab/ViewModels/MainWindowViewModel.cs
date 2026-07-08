@@ -103,6 +103,25 @@ public sealed class MainWindowViewModel(ProjectModel project)
         return cloneRuntime;
     }
 
+    public ServerRuntime ImportServer(ServerProfile importedProfile)
+    {
+        ProjectStore.NormalizeServer(importedProfile);
+
+        var name = NextImportedServerName(importedProfile.Name);
+        var imported = importedProfile.CloneAs(name, NextAvailablePort());
+        imported.Id = Guid.NewGuid();
+        imported.WasRunningOnShutdown = false;
+        ProjectStore.NormalizeServer(imported);
+
+        Project.Servers.Add(imported);
+        var runtime = new ServerRuntime(imported);
+        Runtimes[imported.Id] = runtime;
+        SelectedRuntime = runtime;
+        RefreshInstanceList(imported.Id);
+        SaveNow();
+        return runtime;
+    }
+
     public ServerRuntime? DeleteSelectedServer()
     {
         if (SelectedRuntime is not { } runtime)
@@ -780,6 +799,31 @@ public sealed class MainWindowViewModel(ProjectModel project)
         }
 
         return 1502 + Project.Servers.Count;
+    }
+
+    private string NextImportedServerName(string? sourceName)
+    {
+        var baseName = string.IsNullOrWhiteSpace(sourceName) ? "Server" : sourceName.Trim();
+        var used = Project.Servers.Select(x => x.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (!used.Contains(baseName))
+        {
+            return baseName;
+        }
+
+        var candidate = $"{baseName} import";
+        if (!used.Contains(candidate))
+        {
+            return candidate;
+        }
+
+        for (var index = 2; ; index++)
+        {
+            candidate = $"{baseName} import {index}";
+            if (!used.Contains(candidate))
+            {
+                return candidate;
+            }
+        }
     }
 
     public static void ApplyStartupMemory(ServerProfile profile)
