@@ -23,8 +23,8 @@ public sealed class UiState
     public bool ReactionEditorWindowPlacementSaved { get; set; }
     public double SimulationEditorWindowLeft { get; set; }
     public double SimulationEditorWindowTop { get; set; }
-    public double SimulationEditorWindowWidth { get; set; } = 660;
-    public double SimulationEditorWindowHeight { get; set; } = 620;
+    public double SimulationEditorWindowWidth { get; set; } = 940;
+    public double SimulationEditorWindowHeight { get; set; } = 700;
     public bool SimulationEditorWindowPlacementSaved { get; set; }
     public double FaultEditorWindowLeft { get; set; }
     public double FaultEditorWindowTop { get; set; }

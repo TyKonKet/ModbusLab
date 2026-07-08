@@ -33,7 +33,19 @@ public enum SimulationMode
     Counter,
     Sine,
     Random,
-    Toggle
+    Toggle,
+    Constant,
+    Ramp,
+    SquareWave,
+    Pulse,
+    Sawtooth,
+    Noise
+}
+
+public enum SimulationTargetKind
+{
+    Address,
+    Watch
 }
 
 public enum WriteReactionAction

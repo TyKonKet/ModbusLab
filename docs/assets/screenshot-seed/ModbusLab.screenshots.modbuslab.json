@@ -43,6 +43,7 @@
       "SimulationRules": [
         {
           "Enabled": true,
+          "TargetKind": "Address",
           "Area": "HoldingRegisters",
           "StartAddress": 0,
           "Count": 1,
@@ -54,6 +55,7 @@
         },
         {
           "Enabled": true,
+          "TargetKind": "Address",
           "Area": "Coils",
           "StartAddress": 4,
           "Count": 1,
@@ -65,6 +67,7 @@
         },
         {
           "Enabled": true,
+          "TargetKind": "Address",
           "Area": "InputRegisters",
           "StartAddress": 30,
           "Count": 1,
@@ -72,6 +75,19 @@
           "PeriodMs": 750,
           "Minimum": 20,
           "Maximum": 80,
+          "Step": 1
+        },
+        {
+          "Enabled": true,
+          "TargetKind": "Watch",
+          "TargetWatchName": "Temperature",
+          "Area": "HoldingRegisters",
+          "StartAddress": 10,
+          "Count": 1,
+          "Mode": "Sine",
+          "PeriodMs": 1200,
+          "Minimum": 18,
+          "Maximum": 42,
           "Step": 1
         }
       ],
@@ -227,8 +243,8 @@
     "ReactionEditorWindowPlacementSaved": false,
     "SimulationEditorWindowLeft": 0,
     "SimulationEditorWindowTop": 0,
-    "SimulationEditorWindowWidth": 660,
-    "SimulationEditorWindowHeight": 620,
+    "SimulationEditorWindowWidth": 940,
+    "SimulationEditorWindowHeight": 700,
     "SimulationEditorWindowPlacementSaved": false,
     "FaultEditorWindowLeft": 0,
     "FaultEditorWindowTop": 0,

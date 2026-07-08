@@ -305,6 +305,25 @@ public partial class MainWindow
 
     private bool IsColumnAvailable(DataGrid grid, DataGridColumn column)
     {
+        if (ReferenceEquals(grid, SimulationGrid))
+        {
+            return GetColumnKey(column) switch
+            {
+                nameof(SimulationRule.TargetWatchName) or
+                nameof(SimulationRule.BaseValue) or
+                nameof(SimulationRule.NoiseAmplitude) or
+                nameof(SimulationRule.DutyCyclePercent) or
+                nameof(SimulationRule.PulseWidthMs) or
+                nameof(SimulationRule.InitialDelayMs) or
+                nameof(SimulationRule.DurationMs) or
+                nameof(SimulationRule.MaxHits) or
+                nameof(SimulationRule.PhaseOffsetMs) or
+                nameof(SimulationRule.JitterMs) or
+                nameof(SimulationRule.LastError) => false,
+                _ => true
+            };
+        }
+
         if (!ReferenceEquals(grid, MemoryGrid))
         {
             return true;
@@ -484,6 +503,8 @@ public partial class MainWindow
             "SimulationGrid" =>
             [
                 nameof(SimulationRule.Enabled),
+                nameof(SimulationRule.TargetKind),
+                nameof(SimulationRule.TargetDisplay),
                 nameof(SimulationRule.Area),
                 nameof(SimulationRule.RangeDisplay),
                 nameof(SimulationRule.Mode),
@@ -495,6 +516,8 @@ public partial class MainWindow
                 nameof(SimulationRule.Minimum),
                 nameof(SimulationRule.Maximum),
                 nameof(SimulationRule.Step),
+                nameof(SimulationRule.LastValueDisplay),
+                nameof(SimulationRule.LastErrorDisplay),
                 nameof(SimulationRule.HitCount),
                 nameof(SimulationRule.LastUpdateDisplay)
             ],
@@ -609,6 +632,8 @@ public partial class MainWindow
             "PeriodMs" => "Period ms",
             "DelayMs" => "Delay ms",
             "LastUpdateDisplay" => "Last update",
+            "LastValueDisplay" => "Last value",
+            "LastErrorDisplay" => "Last error",
             "UnitId" => "Unit ID",
             "IsError" => "Error",
             _ => SplitPascalCase(key)
@@ -666,6 +691,18 @@ public partial class MainWindow
                 {
                     column.Width = new DataGridLength(72);
                     column.MinWidth = 54;
+                }
+
+                if (key is nameof(SimulationRule.TargetDisplay) or nameof(SimulationRule.SignalDisplay))
+                {
+                    column.Width = new DataGridLength(180);
+                    column.MinWidth = 130;
+                }
+
+                if (key is nameof(SimulationRule.LastValueDisplay) or nameof(SimulationRule.LastErrorDisplay))
+                {
+                    column.Width = new DataGridLength(120);
+                    column.MinWidth = 90;
                 }
 
                 if (key is nameof(SimulationRule.HitCount) or nameof(SimulationRule.LastUpdateDisplay))

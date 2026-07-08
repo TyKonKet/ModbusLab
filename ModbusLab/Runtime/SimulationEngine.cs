@@ -2,10 +2,11 @@ using ModbusLab.Models;
 
 namespace ModbusLab.Runtime;
 
-public sealed class SimulationEngine(ServerProfile profile, ModbusDataStore store)
+public sealed class SimulationEngine(ServerProfile profile, ModbusDataStore store, ModbusTcpServer server)
 {
     private readonly ServerProfile _profile = profile;
     private readonly ModbusDataStore _store = store;
+    private readonly ModbusTcpServer _server = server;
     private readonly Random _random = new();
     private CancellationTokenSource? _cts;
 
@@ -19,6 +20,13 @@ public sealed class SimulationEngine(ServerProfile profile, ModbusDataStore stor
         }
 
         _cts = new CancellationTokenSource();
+        foreach (var rule in _profile.SimulationRules)
+        {
+            rule.StartedTick = 0;
+            rule.NextRunTick = 0;
+            rule.LastRunTick = 0;
+        }
+
         IsRunning = true;
         _ = Task.Run(() => LoopAsync(_cts.Token));
     }
@@ -42,7 +50,24 @@ public sealed class SimulationEngine(ServerProfile profile, ModbusDataStore stor
                 }
 
                 var period = Math.Max(50, rule.PeriodMs);
-                if (rule.LastRunTick != 0 && now - rule.LastRunTick < period)
+                if (rule.StartedTick == 0)
+                {
+                    rule.StartedTick = now;
+                    rule.NextRunTick = now + Math.Max(0, rule.InitialDelayMs);
+                }
+
+                if (rule.MaxHits > 0 && rule.HitCount >= rule.MaxHits)
+                {
+                    continue;
+                }
+
+                var activeElapsed = now - rule.StartedTick - Math.Max(0, rule.InitialDelayMs);
+                if (rule.DurationMs > 0 && activeElapsed >= rule.DurationMs)
+                {
+                    continue;
+                }
+
+                if (now < rule.NextRunTick)
                 {
                     continue;
                 }
@@ -51,6 +76,7 @@ public sealed class SimulationEngine(ServerProfile profile, ModbusDataStore stor
                 rule.HitCount++;
                 rule.LastUpdate = DateTimeOffset.Now;
                 ApplyRule(rule, now);
+                rule.NextRunTick = now + NextPeriod(period, Math.Max(0, rule.JitterMs));
             }
 
             try
@@ -66,60 +92,108 @@ public sealed class SimulationEngine(ServerProfile profile, ModbusDataStore stor
 
     private void ApplyRule(SimulationRule rule, long tick)
     {
+        try
+        {
+            if (rule.TargetKind == SimulationTargetKind.Watch)
+            {
+                ApplyWatchRule(rule, tick);
+                return;
+            }
+
+            ApplyAddressRule(rule, tick);
+        }
+        catch (Exception ex) when (ex is ModbusException or InvalidOperationException or FormatException or OverflowException or ArgumentException)
+        {
+            rule.LastError = ex.Message;
+        }
+    }
+
+    private void ApplyAddressRule(SimulationRule rule, long tick)
+    {
         var count = Math.Max(1, rule.Count);
-        var max = Math.Max(rule.Minimum, rule.Maximum);
-        var min = Math.Min(rule.Minimum, rule.Maximum);
+        var elapsed = GetElapsed(rule, tick);
 
         for (var i = 0; i < count; i++)
         {
             var address = rule.StartAddress + i;
-            var value = rule.Mode switch
-            {
-                SimulationMode.Counter => NextCounter(rule, min, max, i),
-                SimulationMode.Sine => min + (Math.Sin((tick / Math.Max(1d, rule.PeriodMs)) + i) + 1) / 2 * (max - min),
-                SimulationMode.Random => _random.NextDouble() * (max - min) + min,
-                SimulationMode.Toggle => Convert.ToDouble(((tick / Math.Max(1, rule.PeriodMs)) + i) % 2 == 0),
-                _ => 0
-            };
-
-            WriteValue(rule.Area, address, value);
+            var advanceState = rule.Mode == SimulationMode.Counter || i == 0;
+            var value = SimulationSignalEvaluator.Evaluate(rule, elapsed, rule.HitCount, i, _random, advanceState);
+            WriteAddressValue(rule.Area, address, value);
+            rule.LastValueDisplay = SimulationSignalEvaluator.FormatValue(value);
         }
+
+        rule.LastError = "";
     }
 
-    private static double NextCounter(SimulationRule rule, double min, double max, int offset)
+    private void ApplyWatchRule(SimulationRule rule, long tick)
     {
-        if (rule.CurrentValue == 0)
+        var watch = _profile.WatchItems.FirstOrDefault(x => string.Equals(x.Name, rule.TargetWatchName, StringComparison.OrdinalIgnoreCase));
+        if (watch is null)
         {
-            rule.CurrentValue = min;
+            throw new InvalidOperationException("Simulation watch target was not found.");
         }
 
-        var value = rule.CurrentValue + offset;
-        rule.CurrentValue += rule.Step == 0 ? 1 : rule.Step;
-        if (rule.CurrentValue > max)
-        {
-            rule.CurrentValue = min;
-        }
-
-        return value;
+        var value = SimulationSignalEvaluator.Evaluate(rule, GetElapsed(rule, tick), rule.HitCount, 0, _random, advanceState: true);
+        var formatted = FormatWatchValue(watch, value);
+        _store.WriteFormattedWatchValue(
+            watch.Area,
+            watch.Address,
+            watch.DataType,
+            watch.Count,
+            watch.StringFormat,
+            formatted,
+            _profile.ByteOrder,
+            _profile.WordOrder,
+            markAccess: false);
+        _server.ApplyLocalWriteReactions(watch.Area, watch.Address, GetWatchRangeLength(watch));
+        rule.LastValueDisplay = formatted;
+        rule.LastError = "";
     }
 
-    private void WriteValue(MemoryArea area, int address, double value)
+    private void WriteAddressValue(MemoryArea area, int address, double value)
     {
-        try
+        if (area is MemoryArea.Coils or MemoryArea.DiscreteInputs)
         {
-            if (area is MemoryArea.Coils or MemoryArea.DiscreteInputs)
-            {
-                _store.WriteBit(area, address, Math.Abs(value) > 0.00001, markAccess: false);
-                return;
-            }
+            _store.WriteBit(area, address, Math.Abs(value) > 0.00001, markAccess: false);
+            return;
+        }
 
-            var rounded = (int)Math.Round(value);
-            var register = (ushort)Math.Clamp(rounded, ushort.MinValue, ushort.MaxValue);
-            _store.WriteRegister(area, address, register, markAccess: false);
-        }
-        catch
+        var rounded = (int)Math.Round(value);
+        var register = (ushort)Math.Clamp(rounded, ushort.MinValue, ushort.MaxValue);
+        _store.WriteRegister(area, address, register, markAccess: false);
+    }
+
+    private int NextPeriod(int period, int jitter)
+    {
+        if (jitter <= 0)
         {
-            // Simulation rules are user editable; invalid ranges should not stop the app.
+            return period;
         }
+
+        return Math.Max(50, period + _random.Next(-jitter, jitter + 1));
+    }
+
+    private static long GetElapsed(SimulationRule rule, long tick)
+    {
+        return Math.Max(0, tick - rule.StartedTick - Math.Max(0, rule.InitialDelayMs));
+    }
+
+    private static string FormatWatchValue(WatchItem watch, double value)
+    {
+        if (watch.DataType == WatchDataTypes.Bool || watch.Area is MemoryArea.Coils or MemoryArea.DiscreteInputs)
+        {
+            return Math.Abs(value) > 0.00001 ? "true" : "false";
+        }
+
+        return SimulationSignalEvaluator.FormatValue(value);
+    }
+
+    private static int GetWatchRangeLength(WatchItem watch)
+    {
+        return watch.Area is MemoryArea.Coils or MemoryArea.DiscreteInputs
+            ? 1
+            : WatchDataTypes.IsVariableCount(watch.DataType)
+                ? Math.Clamp(watch.Count, 1, 125)
+                : WatchDataTypes.RegisterCount(watch.DataType);
     }
 }

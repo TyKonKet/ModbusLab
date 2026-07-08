@@ -71,7 +71,7 @@ Watches provide typed views over raw Modbus memory and can also write values bac
 
 ## Generate Values
 
-Open **Simulation**, then add a rule from the grid context menu or press `Enter` while the Simulation grid is focused. Choose a mode such as Counter, Toggle, Sine, or Random. Start simulation for the selected server to update memory periodically.
+Open **Simulation**, then add a rule from the grid context menu or press `Enter` while the Simulation grid is focused. Choose a target address or Watch, then select a mode such as Counter, Toggle, Sine, Random, Ramp, Pulse, or Noise. Start simulation for the selected server to update memory periodically.
 
 ## Analyze Traffic
 

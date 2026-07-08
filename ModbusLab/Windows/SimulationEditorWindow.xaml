@@ -3,14 +3,38 @@
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  Title="Simulation rule"
-                 Width="660"
-                 Height="620"
-                 MinWidth="560"
-                 MinHeight="520"
+                 Width="940"
+                 Height="650"
+                 MinWidth="820"
+                 MinHeight="600"
                  WindowStyle="None"
                  WindowStartupLocation="CenterOwner"
                  ExtendsContentIntoTitleBar="True"
                  Background="{DynamicResource ApplicationBackgroundBrush}">
+    <ui:FluentWindow.Resources>
+        <Style x:Key="EditorSectionTitleStyle" TargetType="{x:Type ui:TextBlock}">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+
+        <Style x:Key="EditorSectionHintStyle" TargetType="{x:Type ui:TextBlock}">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,0,0,14" />
+        </Style>
+
+        <Style x:Key="EditorFieldRowStyle" TargetType="{x:Type Grid}">
+            <Setter Property="Margin" Value="0,7,0,0" />
+        </Style>
+
+        <Style x:Key="EditorFieldLabelStyle" TargetType="{x:Type ui:TextBlock}">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+    </ui:FluentWindow.Resources>
+
     <Grid Background="{DynamicResource ApplicationBackgroundBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="48" />
@@ -34,148 +58,370 @@
 
             <ScrollViewer VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Margin="0,0,16,0">
-                    <Border Padding="14"
+                <Grid Margin="0,0,16,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="0.94*" />
+                        <ColumnDefinition Width="1.06*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Column="0"
+                            Padding="18"
                             CornerRadius="8"
                             Background="{DynamicResource ControlFillColorSecondaryBrush}"
                             BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
                             BorderThickness="1">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="150" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="42" />
-                                <RowDefinition Height="42" />
-                                <RowDefinition Height="42" />
-                                <RowDefinition Height="42" />
-                            </Grid.RowDefinitions>
+                        <StackPanel>
+                            <ui:TextBlock Text="Target" Style="{StaticResource EditorSectionTitleStyle}" />
+                            <ui:TextBlock Text="Choose where the simulated value is written." Style="{StaticResource EditorSectionHintStyle}" />
 
-                            <ui:TextBlock Text="Target"
-                                          FontSize="15"
-                                          FontWeight="SemiBold"
-                                          Margin="0,0,0,12" />
+                            <Grid Style="{StaticResource EditorFieldRowStyle}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="150" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <ui:TextBlock Text="Enabled" Style="{StaticResource EditorFieldLabelStyle}" />
+                                <ui:ToggleSwitch x:Name="EnabledSwitch"
+                                                 Grid.Column="1"
+                                                 VerticalAlignment="Center" />
+                            </Grid>
 
-                            <ui:TextBlock Grid.Row="1" Text="Enabled" VerticalAlignment="Center" />
-                            <ui:ToggleSwitch x:Name="EnabledSwitch"
-                                             Grid.Row="1"
-                                             Grid.Column="1"
-                                             VerticalAlignment="Center" />
-
-                            <ui:TextBlock Grid.Row="2" Text="Area" VerticalAlignment="Center" />
-                            <ComboBox x:Name="AreaCombo"
-                                      Grid.Row="2"
-                                      Grid.Column="1"
-                                      SelectionChanged="AreaCombo_SelectionChanged" />
-
-                            <ui:TextBlock Grid.Row="3" Text="Start address" VerticalAlignment="Center" />
-                            <ui:NumberBox x:Name="StartAddressNumber"
-                                          Grid.Row="3"
+                            <Grid Style="{StaticResource EditorFieldRowStyle}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="150" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <ui:TextBlock Text="Target" Style="{StaticResource EditorFieldLabelStyle}" />
+                                <ComboBox x:Name="TargetKindCombo"
                                           Grid.Column="1"
                                           Height="36"
-                                          Minimum="0"
-                                          Maximum="9999"
-                                          MaxDecimalPlaces="0" />
+                                          SelectionChanged="TargetKindCombo_SelectionChanged" />
+                            </Grid>
 
-                            <ui:TextBlock Grid.Row="4" Text="Count" VerticalAlignment="Center" />
-                            <ui:NumberBox x:Name="CountNumber"
-                                          Grid.Row="4"
+                            <Grid x:Name="TargetWatchRow" Style="{StaticResource EditorFieldRowStyle}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="150" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <ui:TextBlock x:Name="TargetWatchLabel" Text="Watch" Style="{StaticResource EditorFieldLabelStyle}" />
+                                <ComboBox x:Name="TargetWatchCombo"
                                           Grid.Column="1"
                                           Height="36"
-                                          Minimum="1"
-                                          Maximum="10000"
-                                          MaxDecimalPlaces="0" />
-                        </Grid>
+                                          DisplayMemberPath="Name"
+                                          SelectionChanged="TargetWatchCombo_SelectionChanged" />
+                            </Grid>
+
+                            <Grid x:Name="AddressAreaRow" Style="{StaticResource EditorFieldRowStyle}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="150" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <ui:TextBlock x:Name="AreaLabel" Text="Area" Style="{StaticResource EditorFieldLabelStyle}" />
+                                <ComboBox x:Name="AreaCombo"
+                                          Grid.Column="1"
+                                          Height="36"
+                                          SelectionChanged="AreaCombo_SelectionChanged" />
+                            </Grid>
+
+                            <Grid x:Name="StartAddressRow" Style="{StaticResource EditorFieldRowStyle}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="150" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <ui:TextBlock x:Name="StartAddressLabel" Text="Start address" Style="{StaticResource EditorFieldLabelStyle}" />
+                                <ui:NumberBox x:Name="StartAddressNumber"
+                                              Grid.Column="1"
+                                              Height="36"
+                                              Minimum="0"
+                                              Maximum="9999"
+                                              MaxDecimalPlaces="0" />
+                            </Grid>
+
+                            <Grid x:Name="CountRow" Style="{StaticResource EditorFieldRowStyle}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="150" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <ui:TextBlock x:Name="CountLabel" Text="Count" Style="{StaticResource EditorFieldLabelStyle}" />
+                                <ui:NumberBox x:Name="CountNumber"
+                                              Grid.Column="1"
+                                              Height="36"
+                                              Minimum="1"
+                                              Maximum="10000"
+                                              MaxDecimalPlaces="0" />
+                            </Grid>
+                        </StackPanel>
                     </Border>
 
-                    <Border Margin="0,12,0,0"
-                            Padding="14"
+                    <Border Grid.Column="1"
+                            Margin="12,0,0,0"
+                            Padding="18"
                             CornerRadius="8"
                             Background="{DynamicResource ControlFillColorSecondaryBrush}"
                             BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
                             BorderThickness="1">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="150" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="42" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="42" />
-                                <RowDefinition Height="42" />
-                                <RowDefinition Height="42" />
-                                <RowDefinition Height="42" />
-                            </Grid.RowDefinitions>
+                        <StackPanel>
+                            <ui:TextBlock Text="Signal" Style="{StaticResource EditorSectionTitleStyle}" />
+                            <ui:TextBlock Text="Pick the waveform and tune only the parameters it uses." Style="{StaticResource EditorSectionHintStyle}" />
 
-                            <ui:TextBlock Text="Signal"
-                                          FontSize="15"
-                                          FontWeight="SemiBold"
-                                          Margin="0,0,0,12" />
-
-                            <ui:TextBlock Grid.Row="1" Text="Mode" VerticalAlignment="Center" />
-                            <ComboBox x:Name="ModeCombo"
-                                      Grid.Row="1"
-                                      Grid.Column="1"
-                                      SelectionChanged="ModeCombo_SelectionChanged" />
+                            <Grid Style="{StaticResource EditorFieldRowStyle}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="150" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <ui:TextBlock Text="Mode" Style="{StaticResource EditorFieldLabelStyle}" />
+                                <ComboBox x:Name="ModeCombo"
+                                          Grid.Column="1"
+                                          Height="36"
+                                          SelectionChanged="ModeCombo_SelectionChanged" />
+                            </Grid>
 
                             <ui:TextBlock x:Name="ModeDescriptionText"
-                                          Grid.Row="2"
-                                          Grid.Column="1"
-                                          Margin="0,2,0,10"
-                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                          Margin="150,8,0,8"
+                                          Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                           TextWrapping="Wrap" />
 
-                            <ui:TextBlock Grid.Row="3" Text="Period" VerticalAlignment="Center" />
-                            <ui:NumberBox x:Name="PeriodNumber"
-                                          Grid.Row="3"
-                                          Grid.Column="1"
-                                          Height="36"
-                                          Minimum="50"
-                                          Maximum="600000"
-                                          MaxDecimalPlaces="0" />
+                            <StackPanel x:Name="SignalParameterPanel">
+                                <Grid x:Name="PeriodRow" Style="{StaticResource EditorFieldRowStyle}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:TextBlock Text="Period (ms)" Style="{StaticResource EditorFieldLabelStyle}" />
+                                    <ui:NumberBox x:Name="PeriodNumber"
+                                                  Grid.Column="1"
+                                                  Height="36"
+                                                  Minimum="50"
+                                                  Maximum="600000"
+                                                  MaxDecimalPlaces="0"
+                                                  ValueChanged="PreviewValue_Changed" />
+                                </Grid>
 
-                            <ui:TextBlock x:Name="MinimumLabel"
-                                          Grid.Row="4"
-                                          Text="Minimum"
-                                          VerticalAlignment="Center" />
-                            <ui:NumberBox x:Name="MinimumNumber"
-                                          Grid.Row="4"
-                                          Grid.Column="1"
-                                          Height="36"
-                                          Minimum="0"
-                                          Maximum="65535"
-                                          MaxDecimalPlaces="3" />
+                                <Grid x:Name="MinimumRow" Style="{StaticResource EditorFieldRowStyle}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:TextBlock x:Name="MinimumLabel" Text="Minimum" Style="{StaticResource EditorFieldLabelStyle}" />
+                                    <ui:NumberBox x:Name="MinimumNumber"
+                                                  Grid.Column="1"
+                                                  Height="36"
+                                                  Minimum="0"
+                                                  Maximum="65535"
+                                                  MaxDecimalPlaces="3"
+                                                  ValueChanged="PreviewValue_Changed" />
+                                </Grid>
 
-                            <ui:TextBlock x:Name="MaximumLabel"
-                                          Grid.Row="5"
-                                          Text="Maximum"
-                                          VerticalAlignment="Center" />
-                            <ui:NumberBox x:Name="MaximumNumber"
-                                          Grid.Row="5"
-                                          Grid.Column="1"
-                                          Height="36"
-                                          Minimum="0"
-                                          Maximum="65535"
-                                          MaxDecimalPlaces="3" />
+                                <Grid x:Name="MaximumRow" Style="{StaticResource EditorFieldRowStyle}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:TextBlock x:Name="MaximumLabel" Text="Maximum" Style="{StaticResource EditorFieldLabelStyle}" />
+                                    <ui:NumberBox x:Name="MaximumNumber"
+                                                  Grid.Column="1"
+                                                  Height="36"
+                                                  Minimum="0"
+                                                  Maximum="65535"
+                                                  MaxDecimalPlaces="3"
+                                                  ValueChanged="PreviewValue_Changed" />
+                                </Grid>
 
-                            <ui:TextBlock x:Name="StepLabel"
-                                          Grid.Row="6"
-                                          Text="Step"
-                                          VerticalAlignment="Center" />
-                            <ui:NumberBox x:Name="StepNumber"
-                                          Grid.Row="6"
-                                          Grid.Column="1"
-                                          Height="36"
-                                          Minimum="0.001"
-                                          Maximum="65535"
-                                          MaxDecimalPlaces="3" />
-                        </Grid>
+                                <Grid x:Name="StepRow" Style="{StaticResource EditorFieldRowStyle}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:TextBlock x:Name="StepLabel" Text="Step" Style="{StaticResource EditorFieldLabelStyle}" />
+                                    <ui:NumberBox x:Name="StepNumber"
+                                                  Grid.Column="1"
+                                                  Height="36"
+                                                  Minimum="0.001"
+                                                  Maximum="65535"
+                                                  MaxDecimalPlaces="3"
+                                                  ValueChanged="PreviewValue_Changed" />
+                                </Grid>
+
+                                <Grid x:Name="BaseValueRow" Style="{StaticResource EditorFieldRowStyle}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:TextBlock x:Name="BaseValueLabel" Text="Base value" Style="{StaticResource EditorFieldLabelStyle}" />
+                                    <ui:NumberBox x:Name="BaseValueNumber"
+                                                  Grid.Column="1"
+                                                  Height="36"
+                                                  Minimum="-65535"
+                                                  Maximum="65535"
+                                                  MaxDecimalPlaces="3"
+                                                  ValueChanged="PreviewValue_Changed" />
+                                </Grid>
+
+                                <Grid x:Name="NoiseAmplitudeRow" Style="{StaticResource EditorFieldRowStyle}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:TextBlock x:Name="NoiseAmplitudeLabel" Text="Noise amplitude" Style="{StaticResource EditorFieldLabelStyle}" />
+                                    <ui:NumberBox x:Name="NoiseAmplitudeNumber"
+                                                  Grid.Column="1"
+                                                  Height="36"
+                                                  Minimum="0"
+                                                  Maximum="65535"
+                                                  MaxDecimalPlaces="3"
+                                                  ValueChanged="PreviewValue_Changed" />
+                                </Grid>
+
+                                <Grid x:Name="DutyCycleRow" Style="{StaticResource EditorFieldRowStyle}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:TextBlock x:Name="DutyCycleLabel" Text="Duty cycle %" Style="{StaticResource EditorFieldLabelStyle}" />
+                                    <ui:NumberBox x:Name="DutyCycleNumber"
+                                                  Grid.Column="1"
+                                                  Height="36"
+                                                  Minimum="0"
+                                                  Maximum="100"
+                                                  MaxDecimalPlaces="0"
+                                                  ValueChanged="PreviewValue_Changed" />
+                                </Grid>
+
+                                <Grid x:Name="PulseWidthRow" Style="{StaticResource EditorFieldRowStyle}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:TextBlock x:Name="PulseWidthLabel" Text="Pulse width (ms)" Style="{StaticResource EditorFieldLabelStyle}" />
+                                    <ui:NumberBox x:Name="PulseWidthNumber"
+                                                  Grid.Column="1"
+                                                  Height="36"
+                                                  Minimum="0"
+                                                  Maximum="600000"
+                                                  MaxDecimalPlaces="0"
+                                                  ValueChanged="PreviewValue_Changed" />
+                                </Grid>
+                            </StackPanel>
+
+                            <Border Margin="0,16,0,0"
+                                    Padding="10"
+                                    Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6">
+                                <Canvas x:Name="PreviewCanvas" Height="92" SizeChanged="PreviewCanvas_SizeChanged">
+                                    <Polyline x:Name="PreviewLine"
+                                              Stroke="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                              StrokeThickness="2" />
+                                    <ui:TextBlock x:Name="PreviewEmptyText"
+                                                  Text="No signal preview"
+                                                  Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                  Canvas.Left="8"
+                                                  Canvas.Top="8" />
+                                </Canvas>
+                            </Border>
+                        </StackPanel>
                     </Border>
-                </StackPanel>
+
+                    <Expander x:Name="AdvancedTimingExpander"
+                              Grid.Row="1"
+                              Grid.ColumnSpan="2"
+                              Margin="0,12,0,0"
+                              Header="Advanced timing">
+                        <Border Padding="18"
+                                CornerRadius="8"
+                                Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                BorderThickness="1">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="24" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <Grid Grid.Row="0" Style="{StaticResource EditorFieldRowStyle}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:TextBlock Text="Initial delay (ms)" Style="{StaticResource EditorFieldLabelStyle}" />
+                                    <ui:NumberBox x:Name="InitialDelayNumber"
+                                                  Grid.Column="1"
+                                                  Height="36"
+                                                  Minimum="0"
+                                                  Maximum="600000"
+                                                  MaxDecimalPlaces="0" />
+                                </Grid>
+
+                                <Grid Grid.Row="0" Grid.Column="2" Style="{StaticResource EditorFieldRowStyle}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:TextBlock Text="Duration (ms)" Style="{StaticResource EditorFieldLabelStyle}" />
+                                    <ui:NumberBox x:Name="DurationNumber"
+                                                  Grid.Column="1"
+                                                  Height="36"
+                                                  Minimum="0"
+                                                  Maximum="600000"
+                                                  MaxDecimalPlaces="0" />
+                                </Grid>
+
+                                <Grid Grid.Row="1" Style="{StaticResource EditorFieldRowStyle}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:TextBlock Text="Max hits" Style="{StaticResource EditorFieldLabelStyle}" />
+                                    <ui:NumberBox x:Name="MaxHitsNumber"
+                                                  Grid.Column="1"
+                                                  Height="36"
+                                                  Minimum="0"
+                                                  Maximum="1000000"
+                                                  MaxDecimalPlaces="0" />
+                                </Grid>
+
+                                <Grid Grid.Row="1" Grid.Column="2" Style="{StaticResource EditorFieldRowStyle}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:TextBlock Text="Phase offset (ms)" Style="{StaticResource EditorFieldLabelStyle}" />
+                                    <ui:NumberBox x:Name="PhaseOffsetNumber"
+                                                  Grid.Column="1"
+                                                  Height="36"
+                                                  Minimum="0"
+                                                  Maximum="600000"
+                                                  MaxDecimalPlaces="0"
+                                                  ValueChanged="PreviewValue_Changed" />
+                                </Grid>
+
+                                <Grid Grid.Row="2" Style="{StaticResource EditorFieldRowStyle}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="150" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ui:TextBlock Text="Jitter (ms)" Style="{StaticResource EditorFieldLabelStyle}" />
+                                    <ui:NumberBox x:Name="JitterNumber"
+                                                  Grid.Column="1"
+                                                  Height="36"
+                                                  Minimum="0"
+                                                  Maximum="600000"
+                                                  MaxDecimalPlaces="0" />
+                                </Grid>
+                            </Grid>
+                        </Border>
+                    </Expander>
+                </Grid>
             </ScrollViewer>
 
             <StackPanel Grid.Row="1"
@@ -183,13 +429,13 @@
                         HorizontalAlignment="Right"
                         Margin="0,16,0,0">
                 <ui:Button Content="Save"
-                           Width="100"
+                           Width="150"
                            Height="36"
                            Appearance="Primary"
-                           Margin="0,0,8,0"
+                           Margin="0,0,12,0"
                            Click="Save_Click" />
                 <ui:Button Content="Cancel"
-                           Width="100"
+                           Width="150"
                            Height="36"
                            Click="Cancel_Click" />
             </StackPanel>

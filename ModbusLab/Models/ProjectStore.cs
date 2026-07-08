@@ -74,6 +74,10 @@ public static class ProjectStore
     private static void NormalizeServer(ServerProfile server)
     {
         server.LogCapacity = Math.Clamp(server.LogCapacity, MinLogCapacity, MaxLogCapacity);
+        server.SimulationRules ??= [];
+        server.FaultRules ??= [];
+        server.WriteReactionRules ??= [];
+        server.WatchItems ??= [];
     }
 
     public static void Save(ProjectModel model, bool createBackup = true)

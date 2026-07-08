@@ -145,8 +145,8 @@ public partial class MainWindow
         state.ReactionEditorWindowPlacementSaved = false;
         state.SimulationEditorWindowLeft = 0;
         state.SimulationEditorWindowTop = 0;
-        state.SimulationEditorWindowWidth = 660;
-        state.SimulationEditorWindowHeight = 620;
+        state.SimulationEditorWindowWidth = 940;
+        state.SimulationEditorWindowHeight = 700;
         state.SimulationEditorWindowPlacementSaved = false;
         state.FaultEditorWindowLeft = 0;
         state.FaultEditorWindowTop = 0;

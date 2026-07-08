@@ -14,13 +14,17 @@ A simulation rule can be added from the grid context menu or with `Enter` while 
 
 A simulation rule defines:
 
+- target kind: raw memory address or an existing Watch;
 - memory area;
 - start address;
 - number of values;
 - signal mode;
 - period;
 - minimum and maximum values;
-- step value for counters.
+- step value for counters and ramps;
+- optional timing controls such as initial delay, duration, max hits, phase offset, and jitter.
+
+When a rule targets a Watch, ModbusLab writes through the Watch data type. This lets simulation rules drive typed values such as booleans, integers, floats, doubles, and strings without manually calculating the backing registers.
 
 ## Modes
 
@@ -28,7 +32,15 @@ A simulation rule defines:
 - **Toggle** alternates between `0` and `1`.
 - **Sine** generates a smooth changing value between minimum and maximum.
 - **Random** generates values within the configured range.
+- **Constant** writes a stable value.
+- **Ramp** moves linearly between minimum and maximum, then reverses.
+- **SquareWave** alternates between minimum and maximum using the duty cycle.
+- **Pulse** writes the maximum value for the configured pulse width, then returns to the minimum.
+- **Sawtooth** rises from minimum to maximum, then jumps back to minimum.
+- **Noise** writes a base value with random noise.
 - **Disabled** keeps the rule configured but inactive.
+
+Bit targets support modes that map cleanly to ON/OFF values: Disabled, Constant, Toggle, SquareWave, and Pulse.
 
 ## Running Simulation
 
@@ -37,6 +49,8 @@ Simulation is controlled per server. Rules can be enabled or disabled individual
 Simulation writes are local writes. They update memory without marking client access indicators.
 
 Use the row context menu to reset selected or all hit counters when you want a clean run without deleting the rule.
+
+Rules show their last written value and last error. Invalid targets or conversion failures are isolated to the affected rule and do not stop the simulation loop.
 
 ## Practical Uses
 

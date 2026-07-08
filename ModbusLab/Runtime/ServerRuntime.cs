@@ -8,7 +8,7 @@ public sealed class ServerRuntime
         Profile = profile;
         Store = new ModbusDataStore(profile.Memory);
         Server = new ModbusTcpServer(profile, Store);
-        Simulator = new SimulationEngine(profile, Store);
+        Simulator = new SimulationEngine(profile, Store, Server);
     }
 
     public ServerProfile Profile { get; }

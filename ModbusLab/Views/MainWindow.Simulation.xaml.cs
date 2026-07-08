@@ -175,7 +175,7 @@ public partial class MainWindow
 
     private bool ShowSimulationEditor(string title, SimulationRule rule)
     {
-        var dialog = new SimulationEditorWindow(title, rule)
+        var dialog = new SimulationEditorWindow(title, rule, SelectedRuntime?.Profile.WatchItems)
         {
             Owner = this
         };
@@ -195,6 +195,8 @@ public partial class MainWindow
     private static void ApplySimulationRule(SimulationRule target, SimulationRule source)
     {
         target.Enabled = source.Enabled;
+        target.TargetKind = source.TargetKind;
+        target.TargetWatchName = source.TargetWatchName;
         target.Area = source.Area;
         target.StartAddress = source.StartAddress;
         target.Count = source.Count;
@@ -203,6 +205,16 @@ public partial class MainWindow
         target.Minimum = source.Minimum;
         target.Maximum = source.Maximum;
         target.Step = source.Step;
+        target.BaseValue = source.BaseValue;
+        target.NoiseAmplitude = source.NoiseAmplitude;
+        target.DutyCyclePercent = source.DutyCyclePercent;
+        target.PulseWidthMs = source.PulseWidthMs;
+        target.InitialDelayMs = source.InitialDelayMs;
+        target.DurationMs = source.DurationMs;
+        target.MaxHits = source.MaxHits;
+        target.PhaseOffsetMs = source.PhaseOffsetMs;
+        target.JitterMs = source.JitterMs;
+        ResetSimulationRuntimeState(target);
     }
 
     private void ApplySimulationEditorWindowPlacement(Window window)
@@ -215,8 +227,8 @@ public partial class MainWindow
             state.SimulationEditorWindowTop,
             state.SimulationEditorWindowWidth,
             state.SimulationEditorWindowHeight,
-            660,
-            620);
+            940,
+            700);
     }
 
     private void SaveSimulationEditorWindowPlacement(Window window)
@@ -252,7 +264,12 @@ public partial class MainWindow
         rule.HitCount = 0;
         rule.LastUpdate = null;
         rule.LastRunTick = 0;
+        rule.NextRunTick = 0;
+        rule.StartedTick = 0;
         rule.CurrentValue = 0;
+        rule.CurrentDirection = 1;
+        rule.LastValueDisplay = "";
+        rule.LastError = "";
     }
 
     private static void NormalizeSimulationRules(ServerRuntime? runtime)
@@ -273,8 +290,16 @@ public partial class MainWindow
         rule.StartAddress = Math.Clamp(rule.StartAddress, 0, 9999);
         rule.Count = Math.Clamp(rule.Count, 1, 10_000 - rule.StartAddress);
         rule.PeriodMs = Math.Clamp(rule.PeriodMs, 50, 600_000);
+        rule.InitialDelayMs = Math.Clamp(rule.InitialDelayMs, 0, 600_000);
+        rule.DurationMs = Math.Clamp(rule.DurationMs, 0, 600_000);
+        rule.MaxHits = Math.Clamp(rule.MaxHits, 0, 1_000_000);
+        rule.PhaseOffsetMs = Math.Clamp(rule.PhaseOffsetMs, 0, 600_000);
+        rule.JitterMs = Math.Clamp(rule.JitterMs, 0, 600_000);
+        rule.DutyCyclePercent = Math.Clamp(rule.DutyCyclePercent, 0, 100);
+        rule.PulseWidthMs = Math.Clamp(rule.PulseWidthMs, 0, 600_000);
+        rule.NoiseAmplitude = Math.Max(0, rule.NoiseAmplitude);
         if (rule.Area is MemoryArea.Coils or MemoryArea.DiscreteInputs &&
-            rule.Mode is not SimulationMode.Disabled and not SimulationMode.Toggle)
+            rule.Mode is not SimulationMode.Disabled and not SimulationMode.Toggle and not SimulationMode.Constant and not SimulationMode.SquareWave and not SimulationMode.Pulse)
         {
             rule.Mode = SimulationMode.Toggle;
         }
@@ -284,7 +309,7 @@ public partial class MainWindow
             (rule.Minimum, rule.Maximum) = (rule.Maximum, rule.Minimum);
         }
 
-        if (rule.Step <= 0 && rule.Mode == SimulationMode.Counter)
+        if (rule.Step <= 0 && rule.Mode is SimulationMode.Counter or SimulationMode.Ramp)
         {
             rule.Step = 1;
         }
@@ -311,26 +336,43 @@ public partial class MainWindow
             SimulationFooterStep.Text = "mixed";
             SimulationFooterPeriod.Text = "mixed";
             SimulationFooterHits.Text = selected.Sum(x => x.HitCount).ToString("N0");
+            SimulationFooterLastValue.Text = DisplayOrFallback(
+                selected.Where(x => !string.IsNullOrWhiteSpace(x.LastValueDisplay))
+                    .OrderByDescending(x => x.LastUpdate)
+                    .Select(x => x.LastValueDisplay)
+                    .FirstOrDefault());
             SimulationFooterLastUpdate.Text = DisplayOrFallback(
                 selected.Where(x => x.LastUpdate.HasValue)
                     .OrderByDescending(x => x.LastUpdate)
                     .Select(x => x.LastUpdateDisplay)
                     .FirstOrDefault());
+            SimulationFooterLastError.Text = DisplayOrFallback(
+                selected.Where(x => !string.IsNullOrWhiteSpace(x.LastErrorDisplay))
+                    .Select(x => x.LastErrorDisplay)
+                    .FirstOrDefault());
+            SimulationFooterLastError.Visibility = string.IsNullOrWhiteSpace(SimulationFooterLastError.Text) || SimulationFooterLastError.Text == "-"
+                ? Visibility.Collapsed
+                : Visibility.Visible;
             return;
         }
 
         var rule = selected[0];
         SimulationFooterStatusDot.Fill = rule.Enabled ? Brushes.LimeGreen : Brushes.Gray;
-        SimulationFooterTitle.Text = $"{rule.Area} {rule.StartAddress}";
+        SimulationFooterTitle.Text = rule.TargetDisplay;
         SimulationFooterEnabledBadge.Text = rule.Enabled ? "Enabled" : "Disabled";
         SimulationFooterModeBadge.Text = rule.Mode.ToString();
-        SimulationFooterArea.Text = rule.Area.ToString();
+        SimulationFooterArea.Text = rule.TargetKind == SimulationTargetKind.Watch ? "Watch" : rule.Area.ToString();
         SimulationFooterRange.Text = FormatSimulationRange(rule);
         SimulationFooterMinMax.Text = $"{FormatNumber(rule.Minimum)} / {FormatNumber(rule.Maximum)}";
         SimulationFooterStep.Text = FormatNumber(rule.Step);
         SimulationFooterPeriod.Text = $"{rule.PeriodMs:N0} ms";
         SimulationFooterHits.Text = rule.HitCount.ToString("N0");
+        SimulationFooterLastValue.Text = DisplayOrFallback(rule.LastValueDisplay);
         SimulationFooterLastUpdate.Text = DisplayOrFallback(rule.LastUpdateDisplay);
+        SimulationFooterLastError.Text = DisplayOrFallback(rule.LastErrorDisplay);
+        SimulationFooterLastError.Visibility = string.IsNullOrWhiteSpace(rule.LastErrorDisplay)
+            ? Visibility.Collapsed
+            : Visibility.Visible;
     }
 
     private void ClearSimulationFooter()
@@ -345,11 +387,19 @@ public partial class MainWindow
         SimulationFooterStep.Text = "-";
         SimulationFooterPeriod.Text = "-";
         SimulationFooterHits.Text = "-";
+        SimulationFooterLastValue.Text = "-";
         SimulationFooterLastUpdate.Text = "-";
+        SimulationFooterLastError.Text = "";
+        SimulationFooterLastError.Visibility = Visibility.Collapsed;
     }
 
     private static string FormatSimulationRange(SimulationRule rule)
     {
+        if (rule.TargetKind == SimulationTargetKind.Watch)
+        {
+            return string.IsNullOrWhiteSpace(rule.TargetWatchName) ? "-" : rule.TargetWatchName;
+        }
+
         var count = Math.Max(1, rule.Count);
         return count == 1
             ? rule.StartAddress.ToString(CultureInfo.InvariantCulture)

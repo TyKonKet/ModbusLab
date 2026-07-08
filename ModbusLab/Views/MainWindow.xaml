@@ -555,6 +555,7 @@
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
                                 <ui:TextBlock Text="Traffic" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                 <Grid Grid.Row="1" Margin="0,7,0,0">
@@ -579,6 +580,7 @@
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
                                 <ui:TextBlock Text="Latency" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                 <Grid Grid.Row="1" Margin="0,7,0,0">
@@ -599,6 +601,7 @@
 
                             <Grid Grid.Column="3">
                                 <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
@@ -720,6 +723,7 @@
 
                             <Grid Grid.Column="3">
                                 <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
@@ -1152,12 +1156,12 @@
                             Background="{DynamicResource ControlFillColorSecondaryBrush}"
                             BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
                             BorderThickness="1">
-                        <Grid MaxWidth="1000" HorizontalAlignment="Left">
+                        <Grid MaxWidth="1180" HorizontalAlignment="Left">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="255" />
                                 <ColumnDefinition Width="260" />
-                                <ColumnDefinition Width="245" />
-                                <ColumnDefinition Width="160" />
+                                <ColumnDefinition Width="285" />
+                                <ColumnDefinition Width="300" />
+                                <ColumnDefinition Width="300" />
                             </Grid.ColumnDefinitions>
 
                             <StackPanel Grid.Column="0" Margin="0,0,16,0">
@@ -1205,9 +1209,9 @@
                                 <ui:TextBlock Text="Signal" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                 <Grid Grid.Row="1" Margin="0,7,0,0">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="82" />
-                                        <ColumnDefinition Width="68" />
-                                        <ColumnDefinition Width="78" />
+                                    <ColumnDefinition Width="116" />
+                                    <ColumnDefinition Width="76" />
+                                    <ColumnDefinition Width="90" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
                                         <ui:TextBlock Text="Min / Max" FontSize="10" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
@@ -1228,22 +1232,29 @@
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
                                 <ui:TextBlock Text="Runtime" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                 <Grid Grid.Row="1" Margin="0,7,0,0">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="50" />
-                                        <ColumnDefinition Width="106" />
+                                        <ColumnDefinition Width="58" />
+                                        <ColumnDefinition Width="112" />
+                                        <ColumnDefinition Width="112" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel>
                                         <ui:TextBlock Text="Hits" FontSize="10" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
                                         <ui:TextBlock x:Name="SimulationFooterHits" Text="-" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="1">
-                                        <ui:TextBlock Text="Last update" FontSize="10" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                        <ui:TextBlock Text="Value" FontSize="10" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                        <ui:TextBlock x:Name="SimulationFooterLastValue" Text="-" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <ui:TextBlock Text="Updated" FontSize="10" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
                                         <ui:TextBlock x:Name="SimulationFooterLastUpdate" Text="-" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                 </Grid>
+                                <ui:TextBlock x:Name="SimulationFooterLastError" Grid.Row="2" Margin="0,5,0,0" Text="" FontSize="10" Foreground="{DynamicResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" Visibility="Collapsed" ToolTip="{Binding Text, ElementName=SimulationFooterLastError}" />
                             </Grid>
                         </Grid>
                     </Border>
@@ -1255,7 +1266,6 @@
                                 <Separator />
                                 <ui:MenuItem x:Name="ResetSelectedSimulationHitsMenuItem" Header="Reset selected hit counters" Icon="{ui:SymbolIcon ArrowReset20}" Click="ResetSelectedSimulationHits_Click" />
                                 <ui:MenuItem x:Name="ResetAllSimulationHitsMenuItem" Header="Reset all hit counters" Icon="{ui:SymbolIcon ArrowReset20}" Click="ResetAllSimulationHits_Click" />
-                                <Separator />
                                 <ui:MenuItem x:Name="DeleteSimulationRuleMenuItem" Header="Delete selected rules" Icon="{ui:SymbolIcon Delete20}" Click="DeleteSimulationRule_Click" />
                             </ContextMenu>
                         </ui:DataGrid.ContextMenu>
