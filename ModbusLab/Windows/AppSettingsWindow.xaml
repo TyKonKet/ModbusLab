@@ -3,17 +3,46 @@
                  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  Title="Application settings"
-                 Width="720"
-                 Height="760"
-                 MinWidth="720"
-                 MinHeight="700"
-                 MaxWidth="720"
-                 MaxHeight="760"
-                 ResizeMode="NoResize"
+                 Width="940"
+                 Height="700"
+                 MinWidth="820"
+                 MinHeight="640"
                  WindowStyle="None"
                  WindowStartupLocation="CenterOwner"
                  ExtendsContentIntoTitleBar="True"
                  Background="{DynamicResource ApplicationBackgroundBrush}">
+    <ui:FluentWindow.Resources>
+        <Style x:Key="EditorSectionTitleStyle" TargetType="{x:Type ui:TextBlock}">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+
+        <Style x:Key="EditorSectionHintStyle" TargetType="{x:Type ui:TextBlock}">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,0,0,14" />
+        </Style>
+
+        <Style x:Key="EditorFieldRowStyle" TargetType="{x:Type Grid}">
+            <Setter Property="Margin" Value="0,7,0,0" />
+        </Style>
+
+        <Style x:Key="EditorFieldLabelStyle" TargetType="{x:Type ui:TextBlock}">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+
+        <Style x:Key="SettingsCardStyle" TargetType="{x:Type Border}">
+            <Setter Property="Padding" Value="18" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+    </ui:FluentWindow.Resources>
+
     <Grid Background="{DynamicResource ApplicationBackgroundBrush}">
         <Grid.RowDefinitions>
             <RowDefinition Height="48" />
@@ -26,268 +55,254 @@
                      Icon="{ui:ImageIcon 'pack://application:,,,/Assets/ModbusLab.ico'}"
                      FontSize="15.5"
                      ShowMinimize="False"
-                     ShowMaximize="False"
+                     ShowMaximize="True"
                      ShowClose="True" />
 
         <ScrollViewer Grid.Row="1"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled"
-                      Margin="22,12,22,0">
-            <StackPanel Margin="0,0,16,0">
-                <Border Padding="16"
-                        CornerRadius="8"
-                        Background="{DynamicResource ControlFillColorSecondaryBrush}"
-                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        Margin="0,0,0,12">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="44" />
-                        </Grid.RowDefinitions>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="170" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
+                      Margin="20,14,20,0">
+            <Grid Margin="0,0,16,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="0.92*" />
+                    <ColumnDefinition Width="1.08*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
-                        <ui:TextBlock Text="Appearance"
-                                      Grid.ColumnSpan="2"
-                                      FontSize="16"
-                                      FontWeight="SemiBold"
-                                      Margin="0,0,0,14" />
+                <StackPanel Grid.Column="0">
+                    <Border Style="{StaticResource SettingsCardStyle}">
+                        <StackPanel>
+                            <ui:TextBlock Text="Appearance" Style="{StaticResource EditorSectionTitleStyle}" />
+                            <ui:TextBlock Text="Choose how ModbusLab follows the Windows theme or uses a fixed color mode." Style="{StaticResource EditorSectionHintStyle}" />
 
-                        <ui:TextBlock Grid.Row="1" Text="Color mode" VerticalAlignment="Center" />
-                        <ComboBox Grid.Row="1"
-                                  Grid.Column="1"
-                                  Height="36"
-                                  ItemsSource="{Binding ThemeModes}"
-                                  SelectedItem="{Binding ThemeModeText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                    </Grid>
+                            <Grid Style="{StaticResource EditorFieldRowStyle}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="140" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <ui:TextBlock Text="Color mode" Style="{StaticResource EditorFieldLabelStyle}" />
+                                <ComboBox Grid.Column="1"
+                                          Height="36"
+                                          ItemsSource="{Binding ThemeModes}"
+                                          SelectedItem="{Binding ThemeModeText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource SettingsCardStyle}"
+                            Margin="0,12,0,0">
+                        <StackPanel>
+                            <ui:TextBlock Text="Address display" Style="{StaticResource EditorSectionTitleStyle}" />
+                            <ui:TextBlock Text="Control how zero-based and classic Modbus addresses are shown across tables." Style="{StaticResource EditorSectionHintStyle}" />
+
+                            <Grid Style="{StaticResource EditorFieldRowStyle}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="140" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <ui:TextBlock Text="Address base" Style="{StaticResource EditorFieldLabelStyle}" />
+                                <ui:NumberBox Grid.Column="1"
+                                              Height="36"
+                                              Minimum="0"
+                                              Maximum="1000000"
+                                              MaxDecimalPlaces="0"
+                                              Value="{Binding AddressBase, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </Grid>
+
+                            <Grid Style="{StaticResource EditorFieldRowStyle}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="140" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <ui:TextBlock Text="Classic address" Style="{StaticResource EditorFieldLabelStyle}" />
+                                <ui:ToggleSwitch Grid.Column="1"
+                                                 VerticalAlignment="Center"
+                                                 IsChecked="{Binding ShowClassicAddresses, Mode=TwoWay}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource SettingsCardStyle}"
+                            Margin="0,12,0,0">
+                        <StackPanel>
+                            <ui:TextBlock Text="Record defaults" Style="{StaticResource EditorSectionTitleStyle}" />
+                            <ui:TextBlock Text="Choose whether new editable rows start from the current context." Style="{StaticResource EditorSectionHintStyle}" />
+
+                            <Grid Style="{StaticResource EditorFieldRowStyle}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="140" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <ui:TextBlock Text="Use last values" Style="{StaticResource EditorFieldLabelStyle}" />
+                                <ui:ToggleSwitch Grid.Column="1"
+                                                 VerticalAlignment="Center"
+                                                 IsChecked="{Binding UseLastRecordValuesForNewRows, Mode=TwoWay}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <Border Grid.Column="1"
+                        Margin="12,0,0,0"
+                        Style="{StaticResource SettingsCardStyle}">
+                    <StackPanel>
+                        <ui:TextBlock Text="MCP server" Style="{StaticResource EditorSectionTitleStyle}" />
+                        <ui:TextBlock Text="Expose the running workspace to local MCP clients with token protection and optional mutations." Style="{StaticResource EditorSectionHintStyle}" />
+
+                        <Grid Style="{StaticResource EditorFieldRowStyle}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="140" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ui:TextBlock Text="Status" Style="{StaticResource EditorFieldLabelStyle}" />
+                            <ui:TextBlock Grid.Column="1"
+                                          Text="{Binding McpStatus}"
+                                          Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                          TextTrimming="CharacterEllipsis"
+                                          ToolTip="{Binding McpStatus}"
+                                          VerticalAlignment="Center" />
+                        </Grid>
+
+                        <Grid Style="{StaticResource EditorFieldRowStyle}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="140" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ui:TextBlock Text="Enable MCP" Style="{StaticResource EditorFieldLabelStyle}" />
+                            <ui:ToggleSwitch Grid.Column="1"
+                                             VerticalAlignment="Center"
+                                             IsChecked="{Binding McpEnabled, Mode=TwoWay}" />
+                        </Grid>
+
+                        <Grid Style="{StaticResource EditorFieldRowStyle}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="140" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ui:TextBlock Text="Port" Style="{StaticResource EditorFieldLabelStyle}" />
+                            <ui:NumberBox Grid.Column="1"
+                                          Height="36"
+                                          Minimum="1024"
+                                          Maximum="65535"
+                                          MaxDecimalPlaces="0"
+                                          Width="160"
+                                          HorizontalAlignment="Left"
+                                          Value="{Binding McpPort, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        </Grid>
+
+                        <Grid Style="{StaticResource EditorFieldRowStyle}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="140" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ui:TextBlock Text="Security" Style="{StaticResource EditorFieldLabelStyle}" />
+                            <WrapPanel Grid.Column="1"
+                                       VerticalAlignment="Center">
+                                <CheckBox Content="Require token"
+                                          IsChecked="{Binding McpRequireToken, Mode=TwoWay}"
+                                          Margin="0,0,20,0" />
+                                <CheckBox Content="Allow mutations"
+                                          IsChecked="{Binding McpAllowMutations, Mode=TwoWay}" />
+                            </WrapPanel>
+                        </Grid>
+
+                        <Grid Style="{StaticResource EditorFieldRowStyle}"
+                              Margin="0,16,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="140" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ui:TextBlock Text="Endpoint" Style="{StaticResource EditorFieldLabelStyle}" />
+                            <Border Grid.Column="1"
+                                    Height="36"
+                                    Padding="10,0"
+                                    Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="4"
+                                    ToolTip="{Binding McpEndpoint}">
+                                <ui:TextBlock Text="{Binding McpEndpoint, Mode=OneWay}"
+                                              TextTrimming="CharacterEllipsis"
+                                              VerticalAlignment="Center" />
+                            </Border>
+                            <ui:Button Grid.Column="2"
+                                       Icon="{ui:SymbolIcon Copy20}"
+                                       ToolTip="Copy endpoint"
+                                       Width="36"
+                                       Height="36"
+                                       Margin="8,0,0,0"
+                                       Click="CopyMcpEndpoint_Click" />
+                        </Grid>
+
+                        <Grid Style="{StaticResource EditorFieldRowStyle}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="140" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ui:TextBlock Text="Access token" Style="{StaticResource EditorFieldLabelStyle}" />
+                            <PasswordBox x:Name="McpTokenBox"
+                                         Grid.Column="1"
+                                         Height="36"
+                                         PasswordChar="*"
+                                         PasswordChanged="McpTokenBox_PasswordChanged" />
+                            <StackPanel Grid.Column="2"
+                                        Orientation="Horizontal"
+                                        Margin="8,0,0,0">
+                                <ui:Button Icon="{ui:SymbolIcon Copy20}"
+                                           ToolTip="Copy token"
+                                           Width="36"
+                                           Height="36"
+                                           Margin="0,0,8,0"
+                                           Click="CopyMcpToken_Click" />
+                                <ui:Button Icon="{ui:SymbolIcon ArrowClockwise20}"
+                                           ToolTip="Regenerate token"
+                                           Width="36"
+                                           Height="36"
+                                           Click="RegenerateMcpToken_Click" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
                 </Border>
 
-                <Border Padding="16"
-                        CornerRadius="8"
-                        Background="{DynamicResource ControlFillColorSecondaryBrush}"
-                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        Margin="0,0,0,12">
+                <Border Grid.Row="1"
+                        Grid.ColumnSpan="2"
+                        Margin="0,12,0,0"
+                        Style="{StaticResource SettingsCardStyle}">
                     <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="42" />
-                            <RowDefinition Height="42" />
-                            <RowDefinition Height="42" />
-                            <RowDefinition Height="42" />
-                            <RowDefinition Height="42" />
-                            <RowDefinition Height="42" />
-                        </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="170" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
 
-                        <ui:TextBlock Text="MCP server"
-                                      Grid.ColumnSpan="3"
-                                      FontSize="16"
-                                      FontWeight="SemiBold"
-                                      Margin="0,0,0,14" />
-
-                        <ui:TextBlock Grid.Row="1" Text="Status" VerticalAlignment="Center" />
-                        <ui:TextBlock Grid.Row="1"
-                                      Grid.Column="1"
-                                      Grid.ColumnSpan="2"
-                                      Text="{Binding McpStatus}"
-                                      Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                      TextTrimming="CharacterEllipsis"
-                                      ToolTip="{Binding McpStatus}"
-                                      VerticalAlignment="Center" />
-
-                        <ui:TextBlock Grid.Row="2" Text="Enable MCP" VerticalAlignment="Center" />
-                        <ui:ToggleSwitch Grid.Row="2"
-                                         Grid.Column="1"
-                                         VerticalAlignment="Center"
-                                         IsChecked="{Binding McpEnabled, Mode=TwoWay}" />
-
-                        <ui:TextBlock Grid.Row="3" Text="Port" VerticalAlignment="Center" />
-                        <ui:NumberBox Grid.Row="3"
-                                      Grid.Column="1"
-                                      Height="34"
-                                      Minimum="1024"
-                                      Maximum="65535"
-                                      MaxDecimalPlaces="0"
-                                      Width="160"
-                                      HorizontalAlignment="Left"
-                                      Value="{Binding McpPort, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-
-                        <ui:TextBlock Grid.Row="4" Text="Endpoint" VerticalAlignment="Center" />
-                        <TextBox Grid.Row="4"
-                                 Grid.Column="1"
-                                 Height="34"
-                                 IsReadOnly="True"
-                                 Text="{Binding McpEndpoint, Mode=OneWay}"
-                                 TextWrapping="NoWrap"
-                                 ToolTip="{Binding McpEndpoint}" />
-                        <ui:Button Grid.Row="4"
-                                   Grid.Column="2"
-                                   Icon="{ui:SymbolIcon Copy20}"
-                                   ToolTip="Copy endpoint"
-                                   Width="36"
-                                   Height="34"
-                                   Margin="8,0,0,0"
-                                   Click="CopyMcpEndpoint_Click" />
-
-                        <ui:TextBlock Grid.Row="5" Text="Access token" VerticalAlignment="Center" />
-                        <PasswordBox x:Name="McpTokenBox"
-                                     Grid.Row="5"
-                                     Grid.Column="1"
-                                     Height="34"
-                                     PasswordChar="*"
-                                     PasswordChanged="McpTokenBox_PasswordChanged" />
-                        <StackPanel Grid.Row="5"
-                                    Grid.Column="2"
-                                    Orientation="Horizontal"
-                                    Margin="8,0,0,0">
-                            <ui:Button Icon="{ui:SymbolIcon Copy20}"
-                                       ToolTip="Copy token"
-                                       Width="36"
-                                       Height="34"
-                                       Margin="0,0,8,0"
-                                       Click="CopyMcpToken_Click" />
-                            <ui:Button Icon="{ui:SymbolIcon ArrowClockwise20}"
-                                       ToolTip="Regenerate token"
-                                       Width="36"
-                                       Height="34"
-                                       Click="RegenerateMcpToken_Click" />
+                        <StackPanel>
+                            <ui:TextBlock Text="Maintenance" Style="{StaticResource EditorSectionTitleStyle}" />
+                            <ui:TextBlock Text="Reset saved UI layout choices when grids or windows become inconvenient." Style="{StaticResource EditorSectionHintStyle}" Margin="0,0,0,0" />
                         </StackPanel>
 
-                        <ui:TextBlock Grid.Row="6" Text="Security" VerticalAlignment="Center" />
-                        <StackPanel Grid.Row="6"
-                                    Grid.Column="1"
-                                    Grid.ColumnSpan="2"
+                        <StackPanel Grid.Column="1"
                                     Orientation="Horizontal"
-                                    VerticalAlignment="Center">
-                            <CheckBox Content="Require token"
-                                      IsChecked="{Binding McpRequireToken, Mode=TwoWay}"
-                                      Margin="0,0,24,0" />
-                            <CheckBox Content="Allow mutations"
-                                      IsChecked="{Binding McpAllowMutations, Mode=TwoWay}" />
+                                    VerticalAlignment="Center"
+                                    Margin="24,0,0,0">
+                            <ui:Button Content="Restore grid layouts"
+                                       Icon="{ui:SymbolIcon ArrowReset20}"
+                                       Width="190"
+                                       Height="36"
+                                       Margin="0,0,10,0"
+                                       Click="RestoreGridLayouts_Click" />
+                            <ui:Button Content="Restore window layout"
+                                       Icon="{ui:SymbolIcon ArrowReset20}"
+                                       Width="190"
+                                       Height="36"
+                                       Click="RestoreWindowLayout_Click" />
                         </StackPanel>
                     </Grid>
                 </Border>
-
-                <Border Padding="16"
-                        CornerRadius="8"
-                        Background="{DynamicResource ControlFillColorSecondaryBrush}"
-                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        Margin="0,0,0,12">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="44" />
-                            <RowDefinition Height="44" />
-                        </Grid.RowDefinitions>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="170" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-
-                        <ui:TextBlock Text="Address display"
-                                      Grid.ColumnSpan="2"
-                                      FontSize="16"
-                                      FontWeight="SemiBold"
-                                      Margin="0,0,0,14" />
-
-                        <ui:TextBlock Grid.Row="1" Text="Address base" VerticalAlignment="Center" />
-                        <ui:NumberBox Grid.Row="1"
-                                      Grid.Column="1"
-                                      Height="36"
-                                      Minimum="0"
-                                      Maximum="1000000"
-                                      MaxDecimalPlaces="0"
-                                      Value="{Binding AddressBase, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-
-                        <ui:TextBlock Grid.Row="2" Text="Classic address" VerticalAlignment="Center" />
-                        <ui:ToggleSwitch Grid.Row="2"
-                                         Grid.Column="1"
-                                         VerticalAlignment="Center"
-                                         IsChecked="{Binding ShowClassicAddresses, Mode=TwoWay}" />
-                    </Grid>
-                </Border>
-
-                <Border Padding="16"
-                        CornerRadius="8"
-                        Background="{DynamicResource ControlFillColorSecondaryBrush}"
-                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                        BorderThickness="1"
-                        Margin="0,0,0,12">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="44" />
-                        </Grid.RowDefinitions>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="170" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-
-                        <ui:TextBlock Text="Record creation"
-                                      Grid.ColumnSpan="2"
-                                      FontSize="16"
-                                      FontWeight="SemiBold"
-                                      Margin="0,0,0,14" />
-
-                        <ui:TextBlock Grid.Row="1" Text="Use last values" VerticalAlignment="Center" />
-                        <ui:ToggleSwitch Grid.Row="1"
-                                         Grid.Column="1"
-                                         VerticalAlignment="Center"
-                                         IsChecked="{Binding UseLastRecordValuesForNewRows, Mode=TwoWay}" />
-                    </Grid>
-                </Border>
-
-                <Border Padding="16"
-                        CornerRadius="8"
-                        Background="{DynamicResource ControlFillColorSecondaryBrush}"
-                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-                        BorderThickness="1">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="44" />
-                            <RowDefinition Height="44" />
-                        </Grid.RowDefinitions>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="170" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-
-                        <ui:TextBlock Text="Layout resets"
-                                      Grid.ColumnSpan="2"
-                                      FontSize="16"
-                                      FontWeight="SemiBold"
-                                      Margin="0,0,0,14" />
-
-                        <ui:TextBlock Grid.Row="1" Text="Grid layouts" VerticalAlignment="Center" />
-                        <ui:Button Grid.Row="1"
-                                   Grid.Column="1"
-                                   Content="Restore grid layouts"
-                                   Icon="{ui:SymbolIcon ArrowReset20}"
-                                   Width="205"
-                                   HorizontalAlignment="Left"
-                                   Click="RestoreGridLayouts_Click" />
-
-                        <ui:TextBlock Grid.Row="2" Text="Window layout" VerticalAlignment="Center" />
-                        <ui:Button Grid.Row="2"
-                                   Grid.Column="1"
-                                   Content="Restore window layout"
-                                   Icon="{ui:SymbolIcon ArrowReset20}"
-                                   Width="205"
-                                   HorizontalAlignment="Left"
-                                   Click="RestoreWindowLayout_Click" />
-                    </Grid>
-                </Border>
-            </StackPanel>
+            </Grid>
         </ScrollViewer>
 
         <Border Grid.Row="2"
