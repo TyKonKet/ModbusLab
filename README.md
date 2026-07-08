@@ -10,11 +10,13 @@ ModbusLab gives you a controllable Modbus TCP server workspace when the real dev
 
 - Spin up one or more local Modbus TCP server instances.
 - Inspect and edit coils, discrete inputs, holding registers, and input registers.
-- Watch typed values such as booleans, integers, floats, doubles, and strings.
-- Simulate changing values with counters, toggles, sine waves, and random signals.
+- Watch and write typed values such as booleans, integers, floats, doubles, and strings.
+- Simulate raw addresses or typed watches with counters, toggles, sine waves, random signals, ramps, pulses, square waves, sawtooth signals, and noise.
 - Inject delays, exception responses, and connection drops.
 - React to writes with automation rules.
 - Analyze connected clients, request blocks, logs, raw bytes, rates, and latency.
+- Import and export complete server profiles as dedicated JSON files.
+- Expose the running workspace to local LLM agents through the optional loopback MCP server.
 - Persist server configuration, memory, UI layout, grid layout, and app settings.
 
 ## Get Started
@@ -39,6 +41,7 @@ Start here:
 
 - [Getting Started](docs/getting-started.md)
 - [User Guide](docs/user-guide/servers.md)
+- [MCP Server](docs/user-guide/mcp.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [License Summary](docs/license.md)
 

@@ -52,3 +52,27 @@ Startup memory controls the memory image when a server starts:
 - **RestoreSnapshot** restores the captured startup snapshot.
 
 Use a snapshot when you need repeatable tests from a known state.
+
+## Import And Export
+
+Use the server list context menu to transfer a complete server profile:
+
+- **Export selected server** writes a `*.modbuslab-server.json` file.
+- **Import server** reads that file and adds it as a new server.
+
+The export contains the selected server's persistent configuration, current memory image, startup snapshot, watches, simulation rules, fault rules, and reactions. It intentionally does not include live-only data such as connected clients, runtime logs, metrics, current hit counters, or transient diagnostic text.
+
+Imported servers are always added as a copy. ModbusLab assigns a new server ID, chooses a non-conflicting name when needed, and assigns a free port if the imported port would conflict with an existing server. Imported servers are not marked as running-on-shutdown, so they do not auto-start just because the source server was running when exported.
+
+Server export files use a ModbusLab JSON envelope:
+
+```json
+{
+  "Format": "ModbusLab.ServerExport",
+  "Version": 1,
+  "ExportedAt": "2026-07-08T12:00:00Z",
+  "Server": {}
+}
+```
+
+The format is intended for ModbusLab server transfer, not as a stable public schema for third-party tooling.

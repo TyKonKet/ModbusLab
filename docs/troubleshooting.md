@@ -40,6 +40,32 @@ High traffic is grouped in the Log view to keep it readable. Use Blocks and Stat
 
 Clear logs or blocks from the context menu when you want a clean capture window.
 
+## Server Import Fails
+
+Check that the file is a ModbusLab server export with the `.modbuslab-server.json` extension and a supported envelope:
+
+- `Format` must be `ModbusLab.ServerExport`;
+- `Version` must be supported by the installed ModbusLab build;
+- the JSON must contain a `Server` object.
+
+Import never partially replaces an existing server. If validation fails, the project is left unchanged.
+
+## MCP Client Cannot Connect
+
+Check:
+
+- MCP is enabled in Application Settings;
+- the client uses `http://127.0.0.1:<port>/mcp`, not the root URL;
+- the port is not already used by another local process;
+- the client sends `Authorization: Bearer <token>` when **Require token** is enabled;
+- the WPF app is still running.
+
+The MCP endpoint is loopback-only. Remote machines cannot connect to it directly.
+
+## MCP Tool Cannot Change State
+
+Mutating MCP tools require **Allow mutations** to be enabled. Many tools also support `dryRun`; when `dryRun` is `true`, ModbusLab validates the request and reports the expected effect without changing the workspace.
+
 ## Build From Source Fails
 
 Confirm that you are on Windows and have a compatible .NET SDK:
@@ -50,3 +76,5 @@ dotnet build .\ModbusLab.slnx
 ```
 
 The app targets `net11.0-windows` and uses WPF, so non-Windows builds are not supported.
+
+If a build fails because `ModbusLab.exe` is locked, close the running app and build again. This can happen when rebuilding while testing the desktop app.

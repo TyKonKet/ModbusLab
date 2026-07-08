@@ -25,11 +25,35 @@ Application settings control preferences shared by the whole app:
 - classic address display;
 - record creation behavior;
 - grid layout reset;
-- window layout reset.
+- window layout reset;
+- local MCP server access.
 
 Use **Color mode** to choose light, dark, or system theme. Use **Address base** and **Classic address** to control how Modbus addresses are displayed across memory, watches, logs, and diagnostics.
 
 When **Use last values** is enabled, new watches, simulation rules, fault rules, and reactions start from the currently selected row, or from the last row when nothing is selected.
+
+## MCP Server Settings
+
+ModbusLab can host an optional local MCP server so MCP-capable LLM clients can inspect and control the running workspace.
+
+The MCP server is disabled by default. When enabled, it listens only on loopback:
+
+```text
+http://127.0.0.1:<port>/mcp
+```
+
+Settings include:
+
+- **Enable MCP server** starts or stops the local MCP host.
+- **Port** chooses the loopback HTTP port.
+- **Endpoint** shows the full client URL and can be copied.
+- **Access token** is masked and can be copied or regenerated.
+- **Require token** requires `Authorization: Bearer <token>`.
+- **Allow mutations** controls whether non-dry-run mutating tools can change state.
+
+Keep **Require token** enabled unless you are doing a short local test. Keep **Allow mutations** disabled when you want an LLM client to inspect state and run validation only.
+
+See [MCP Server](mcp.md) for the available resources, tools, and client behavior.
 
 ## Layout Persistence
 

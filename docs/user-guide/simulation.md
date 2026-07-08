@@ -26,6 +26,8 @@ A simulation rule defines:
 
 When a rule targets a Watch, ModbusLab writes through the Watch data type. This lets simulation rules drive typed values such as booleans, integers, floats, doubles, and strings without manually calculating the backing registers.
 
+The editor is mode-aware. The Target panel contains the enabled state and address or Watch target fields. The Signal panel contains the selected mode, a short hint, only the parameters used by that mode, and a compact preview of the signal. Optional timing fields live in **Advanced timing** so common rules do not require a long form.
+
 ## Modes
 
 - **Counter** increments values over time and wraps back to the minimum.
@@ -42,6 +44,28 @@ When a rule targets a Watch, ModbusLab writes through the Watch data type. This 
 
 Bit targets support modes that map cleanly to ON/OFF values: Disabled, Constant, Toggle, SquareWave, and Pulse.
 
+Mode parameters are shown only when they apply:
+
+- Sine, Random, and Sawtooth use period, minimum, and maximum.
+- Counter and Ramp also use step.
+- Constant uses a single value.
+- Toggle uses period.
+- SquareWave uses period, minimum, maximum, and duty cycle.
+- Pulse uses period, minimum, maximum, and pulse width.
+- Noise uses period, base value, and noise amplitude.
+
+## Timing
+
+Advanced timing controls are optional:
+
+- **Initial delay** waits before the first write.
+- **Duration** stops the rule after the configured time.
+- **Max hits** stops the rule after a number of writes.
+- **Phase offset** shifts waveform calculation.
+- **Jitter** randomizes each period by a small amount.
+
+Zero or empty timing values mean unlimited or disabled, depending on the field. The Advanced timing section opens automatically when an edited rule already has advanced timing configured.
+
 ## Running Simulation
 
 Simulation is controlled per server. Rules can be enabled or disabled individually.
@@ -51,6 +75,8 @@ Simulation writes are local writes. They update memory without marking client ac
 Use the row context menu to reset selected or all hit counters when you want a clean run without deleting the rule.
 
 Rules show their last written value and last error. Invalid targets or conversion failures are isolated to the affected rule and do not stop the simulation loop.
+
+The Last value and Last error columns show per-rule runtime diagnostics. Use them to find invalid Watch names, address ranges, conversion failures, or out-of-range signal values without stopping other rules.
 
 ## Practical Uses
 

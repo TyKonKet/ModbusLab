@@ -73,6 +73,12 @@ Watches provide typed views over raw Modbus memory and can also write values bac
 
 Open **Simulation**, then add a rule from the grid context menu or press `Enter` while the Simulation grid is focused. Choose a target address or Watch, then select a mode such as Counter, Toggle, Sine, Random, Ramp, Pulse, or Noise. Start simulation for the selected server to update memory periodically.
 
+## Move Or Automate A Workspace
+
+Right-click a server in the server list to export the selected server or import a server file. Server export files include persistent server settings, memory, startup snapshot, watches, simulation rules, fault rules, and reactions.
+
+Application Settings also include an optional local MCP server. Enable it when you want an MCP-capable LLM client to inspect or control the running ModbusLab workspace.
+
 ## Analyze Traffic
 
 Use:

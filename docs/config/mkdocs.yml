@@ -39,6 +39,7 @@ nav:
       - Fault Rules: user-guide/fault-rules.md
       - Reactions: user-guide/reactions.md
       - Traffic Analysis: user-guide/traffic.md
+      - MCP Server: user-guide/mcp.md
       - Settings: user-guide/settings.md
   - Troubleshooting: troubleshooting.md
   - License: license.md
