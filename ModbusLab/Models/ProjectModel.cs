@@ -8,6 +8,7 @@ public sealed class ProjectModel
     public int AddressBase { get; set; }
     public bool ShowClassicAddresses { get; set; }
     public bool UseLastRecordValuesForNewRows { get; set; } = true;
+    public McpSettings Mcp { get; set; } = new();
     public UiState UiState { get; set; } = new();
 
     [JsonIgnore]

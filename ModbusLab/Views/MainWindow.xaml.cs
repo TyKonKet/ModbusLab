@@ -1,4 +1,5 @@
 using ModbusLab.Models;
+using ModbusLab.Mcp;
 using ModbusLab.Runtime;
 using ModbusLab.Services;
 using ModbusLab.ViewModels;
@@ -15,6 +16,8 @@ namespace ModbusLab;
 public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 {
     private readonly MainWindowViewModel _viewModel;
+    private readonly ModbusLabMcpFacade _mcpFacade;
+    private readonly McpHostService _mcpHost;
     private readonly DispatcherTimer _uiTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromSeconds(5) };
     private readonly HashSet<Guid> _simulationRequested = [];
@@ -36,6 +39,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     public MainWindow()
     {
         _viewModel = new MainWindowViewModel(ProjectStore.Load());
+        _mcpFacade = new ModbusLabMcpFacade(_viewModel, Dispatcher);
+        _mcpHost = new McpHostService(_mcpFacade);
+        _mcpFacade.ConfigureMcpHost(
+            () => new { _mcpHost.IsRunning, _mcpHost.Endpoint, _mcpHost.LastError },
+            RestartMcpHostAsync);
         InitializeComponent();
         WpfThemeService.Apply(AppRuntimeOptions.Current.ResolveTheme(_viewModel.Project.EffectiveThemeMode));
         InitializeUi();
@@ -56,9 +64,16 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         };
         _uiTimer.Start();
         _saveTimer.Start();
+        _ = RestartMcpHostAsync();
     }
 
     private ServerRuntime? SelectedRuntime => _viewModel.SelectedRuntime;
+
+    private Task RestartMcpHostAsync()
+    {
+        ProjectStore.NormalizeProject(_viewModel.Project);
+        return _mcpHost.RestartAsync(_viewModel.Project.Mcp);
+    }
 
     private void InitializeUi()
     {

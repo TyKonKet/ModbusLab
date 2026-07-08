@@ -121,6 +121,7 @@ public partial class MainWindow
     {
         SaveUiState();
         WpfThemeService.Unwatch(this);
+        _mcpHost.StopForShutdown();
         foreach (var runtime in _viewModel.Runtimes.Values)
         {
             runtime.Profile.WasRunningOnShutdown = runtime.Server.IsRunning;

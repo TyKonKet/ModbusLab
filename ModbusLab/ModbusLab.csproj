@@ -26,6 +26,11 @@
 
 	<ItemGroup>
 	  <PackageReference Include="WPF-UI" Version="4.3.0" />
+	  <PackageReference Include="ModelContextProtocol.AspNetCore" Version="1.4.0" />
+	</ItemGroup>
+
+	<ItemGroup>
+	  <FrameworkReference Include="Microsoft.AspNetCore.App" />
 	</ItemGroup>
 
 	<ItemGroup>

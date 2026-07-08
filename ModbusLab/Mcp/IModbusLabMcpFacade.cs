@@ -1,0 +1,51 @@
+namespace ModbusLab.Mcp;
+
+public interface IModbusLabMcpFacade
+{
+    Task<string> GetProjectSummaryAsync(CancellationToken cancellationToken);
+    Task<string> ListServersAsync(CancellationToken cancellationToken);
+    Task<string> GetSelectedServerAsync(CancellationToken cancellationToken);
+    Task<string> GetServerSettingsAsync(string? server, CancellationToken cancellationToken);
+    Task<string> GetMemorySliceAsync(string? server, string area, int start, int count, CancellationToken cancellationToken);
+    Task<string> GetWatchesAsync(string? server, CancellationToken cancellationToken);
+    Task<string> GetAutomationRulesAsync(string? server, CancellationToken cancellationToken);
+    Task<string> GetRuntimeDiagnosticsAsync(string? server, CancellationToken cancellationToken);
+    Task<string> GetMcpStatusAsync(CancellationToken cancellationToken);
+    Task<string> SelectServerAsync(string server, bool dryRun, CancellationToken cancellationToken);
+    Task<string> CreateServerAsync(string? name, string? bindAddress, int port, bool dryRun, CancellationToken cancellationToken);
+    Task<string> CloneServerAsync(string server, string? name, bool dryRun, CancellationToken cancellationToken);
+    Task<string> DeleteServerAsync(string server, bool dryRun, CancellationToken cancellationToken);
+    Task<string> UpdateServerSettingsAsync(string? server, string settingsJson, bool dryRun, CancellationToken cancellationToken);
+    Task<string> UpdateMcpSettingsAsync(string settingsJson, bool restartHost, bool dryRun, CancellationToken cancellationToken);
+    Task<string> StartServerAsync(string? server, bool dryRun, CancellationToken cancellationToken);
+    Task<string> StopServerAsync(string? server, bool dryRun, CancellationToken cancellationToken);
+    Task<string> StartAllServersAsync(bool dryRun, CancellationToken cancellationToken);
+    Task<string> StopAllServersAsync(bool dryRun, CancellationToken cancellationToken);
+    Task<string> SetSimulationAsync(string? server, bool running, bool dryRun, CancellationToken cancellationToken);
+    Task<string> WriteMemoryAsync(string? server, string area, int start, string valuesJson, bool dryRun, CancellationToken cancellationToken);
+    Task<string> ClearMemoryAsync(string? server, string area, bool dryRun, CancellationToken cancellationToken);
+    Task<string> CaptureStartupSnapshotAsync(string? server, bool dryRun, CancellationToken cancellationToken);
+    Task<string> WriteWatchAsync(string? server, string watchName, string value, bool dryRun, CancellationToken cancellationToken);
+    Task<string> UpsertWatchAsync(string? server, string watchJson, string? existingName, bool dryRun, CancellationToken cancellationToken);
+    Task<string> DeleteWatchAsync(string? server, string watchName, bool dryRun, CancellationToken cancellationToken);
+    Task<string> UpsertSimulationRuleAsync(string? server, string ruleJson, int index, bool dryRun, CancellationToken cancellationToken);
+    Task<string> DeleteSimulationRuleAsync(string? server, int index, bool dryRun, CancellationToken cancellationToken);
+    Task<string> UpsertFaultRuleAsync(string? server, string ruleJson, int index, bool dryRun, CancellationToken cancellationToken);
+    Task<string> DeleteFaultRuleAsync(string? server, int index, bool dryRun, CancellationToken cancellationToken);
+    Task<string> UpsertReactionAsync(string? server, string reactionJson, int index, bool dryRun, CancellationToken cancellationToken);
+    Task<string> DeleteReactionAsync(string? server, int index, bool dryRun, CancellationToken cancellationToken);
+    Task<string> ResetStatsAsync(string? server, bool dryRun, CancellationToken cancellationToken);
+    Task<string> ClearLogsAsync(string? server, bool dryRun, CancellationToken cancellationToken);
+    Task<string> ClearLogEntriesAsync(string? server, string keysJson, bool dryRun, CancellationToken cancellationToken);
+    Task<string> ClearBlocksAsync(string? server, bool dryRun, CancellationToken cancellationToken);
+    Task<string> ClearBlockEntriesAsync(string? server, string keysJson, bool dryRun, CancellationToken cancellationToken);
+    Task<string> ClearInactiveClientsAsync(string? server, bool dryRun, CancellationToken cancellationToken);
+    Task<string> DisconnectClientAsync(string? server, string clientKey, bool dryRun, CancellationToken cancellationToken);
+    Task<string> ExportServerAsync(string? server, string path, bool dryRun, CancellationToken cancellationToken);
+    Task<string> ImportServerAsync(string path, bool dryRun, CancellationToken cancellationToken);
+    Task<string> ResetRuleHitsAsync(string? server, string ruleKind, int index, bool dryRun, CancellationToken cancellationToken);
+    Task<string> SetStartupMemoryModeAsync(string? server, string mode, bool dryRun, CancellationToken cancellationToken);
+    Task<string> ValidateMemoryWriteAsync(string? server, string area, int start, string valuesJson, CancellationToken cancellationToken);
+    Task<string> ValidateWatchWriteAsync(string? server, string watchName, string value, CancellationToken cancellationToken);
+    Task<string> ValidateRulePayloadAsync(string ruleKind, string payloadJson, CancellationToken cancellationToken);
+}

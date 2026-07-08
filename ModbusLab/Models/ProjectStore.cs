@@ -50,6 +50,7 @@ public static class ProjectStore
 
             var json = File.ReadAllText(CurrentPath);
             var model = JsonSerializer.Deserialize<ProjectModel>(json, JsonOptions) ?? ProjectModel.CreateDefault();
+            NormalizeProject(model);
             if (model.Servers.Count == 0)
             {
                 model.Servers.Add(ServerProfile.CreateDefault("Server 1", "0.0.0.0", 502));
@@ -68,6 +69,16 @@ public static class ProjectStore
         catch
         {
             return ProjectModel.CreateDefault();
+        }
+    }
+
+    public static void NormalizeProject(ProjectModel model)
+    {
+        model.Mcp ??= new McpSettings();
+        model.Mcp.Port = Math.Clamp(model.Mcp.Port, 1024, 65535);
+        if (string.IsNullOrWhiteSpace(model.Mcp.AccessToken))
+        {
+            model.Mcp.AccessToken = McpSettings.GenerateAccessToken();
         }
     }
 
