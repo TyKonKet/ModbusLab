@@ -42,6 +42,7 @@ Start here:
 - [Getting Started](docs/getting-started.md)
 - [User Guide](docs/user-guide/servers.md)
 - [MCP Server](docs/user-guide/mcp.md)
+- [Release Notes](docs/release-notes.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [License Summary](docs/license.md)
 
@@ -85,9 +86,28 @@ dotnet publish .\ModbusLab\ModbusLab.csproj /p:PublishProfile=win-x86
 Outputs:
 
 ```text
-artifacts/publish/ModbusLab/win-x64/ModbusLab.exe
-artifacts/publish/ModbusLab/win-x86/ModbusLab.exe
+artifacts/publish/ModbusLab/win-x64/ModbusLab_x64.exe
+artifacts/publish/ModbusLab/win-x86/ModbusLab_x86.exe
 ```
+
+## Release Preparation
+
+Use the release preparation script to update version metadata, rebuild, refresh documentation screenshots, validate the MkDocs site, and publish Windows artifacts:
+
+```powershell
+.\scripts\prepare-release.ps1 -Version 1.1.0
+```
+
+Equivalent manual checks:
+
+```powershell
+dotnet build .\ModbusLab.slnx -c Release
+.\scripts\update-screenshots.ps1
+.\scripts\build-docs.ps1
+.\scripts\publish-windows.ps1 -Configuration Release -NoRestore
+```
+
+Commit source files, documentation, and refreshed screenshots. Do not commit generated build outputs such as `artifacts/`, `site/`, or `.venv-docs/` unless a release process explicitly requires them.
 
 ## License
 

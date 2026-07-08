@@ -33,5 +33,6 @@ foreach ($profile in $Profiles) {
 
 Write-Host "Publish outputs:"
 foreach ($profile in $Profiles) {
-    Write-Host " - artifacts\publish\ModbusLab\$profile\ModbusLab.exe"
+    $exeName = if ($profile -eq "win-x64") { "ModbusLab_x64.exe" } elseif ($profile -eq "win-x86") { "ModbusLab_x86.exe" } else { "ModbusLab.exe" }
+    Write-Host " - artifacts\publish\ModbusLab\$profile\$exeName"
 }

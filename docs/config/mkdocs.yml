@@ -41,6 +41,7 @@ nav:
       - Traffic Analysis: user-guide/traffic.md
       - MCP Server: user-guide/mcp.md
       - Settings: user-guide/settings.md
+  - Release Notes: release-notes.md
   - Troubleshooting: troubleshooting.md
   - License: license.md
 

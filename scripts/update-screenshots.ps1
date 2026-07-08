@@ -4,7 +4,7 @@ param(
     [string]$SeedPath,
     [string]$OutputRoot,
     [string]$WindowSize = "1280x760",
-    [string]$WindowPosition = "120,80",
+    [string]$WindowPosition = "80,30",
     [string[]]$Theme = @("light", "dark"),
     [string[]]$ShotName,
     [switch]$SkipBuild
@@ -46,6 +46,8 @@ if (-not (Test-Path $ExePath)) {
 
 Add-Type -AssemblyName System.Drawing
 
+$captureResults = [System.Collections.Generic.List[object]]::new()
+
 $win32Code = @"
 using System;
 using System.Text;
@@ -81,6 +83,12 @@ public static class ScreenshotWin32
 
     [DllImport("user32.dll")]
     public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdcBlt, uint nFlags);
+
+    [DllImport("user32.dll")]
+    public static extern bool MoveWindow(IntPtr hWnd, int X, int Y, int nWidth, int nHeight, bool bRepaint);
+
+    [DllImport("user32.dll")]
+    public static extern int GetSystemMetrics(int nIndex);
 
     [StructLayout(LayoutKind.Sequential)]
     public struct RECT
@@ -169,11 +177,73 @@ function Get-PreferredCaptureWindow {
             Sort-Object Area -Descending |
             Select-Object -First 1
         if ($dialog) {
+            $rect = $dialog.Rect
+            Write-Host ("Selected dialog for {0}: '{1}' ({2}x{3})" -f $Surface, $dialog.Title, ($rect.Right - $rect.Left), ($rect.Bottom - $rect.Top))
             return $dialog.Handle
         }
     }
 
     return Get-ModbusLabWindow -ProcessId $ProcessId
+}
+
+function Get-VirtualScreenRect {
+    $left = [ScreenshotWin32]::GetSystemMetrics(76)
+    $top = [ScreenshotWin32]::GetSystemMetrics(77)
+    $width = [ScreenshotWin32]::GetSystemMetrics(78)
+    $height = [ScreenshotWin32]::GetSystemMetrics(79)
+
+    return [pscustomobject]@{
+        Left = $left
+        Top = $top
+        Right = $left + $width
+        Bottom = $top + $height
+        Width = $width
+        Height = $height
+    }
+}
+
+function Ensure-WindowInsideVirtualScreen {
+    param(
+        [IntPtr]$WindowHandle,
+        [string]$Label
+    )
+
+    $screen = Get-VirtualScreenRect
+    $rect = Get-CaptureRect $WindowHandle
+    $width = $rect.Right - $rect.Left
+    $height = $rect.Bottom - $rect.Top
+    if ($width -le 0 -or $height -le 0) {
+        throw "Invalid window bounds for $Label`: $width x $height"
+    }
+
+    $targetLeft = $rect.Left
+    $targetTop = $rect.Top
+
+    if ($width -gt $screen.Width) {
+        $targetLeft = $screen.Left
+    }
+    elseif ($rect.Left -lt $screen.Left) {
+        $targetLeft = $screen.Left
+    }
+    elseif ($rect.Right -gt $screen.Right) {
+        $targetLeft = $screen.Right - $width
+    }
+
+    if ($height -gt $screen.Height) {
+        $targetTop = $screen.Top
+    }
+    elseif ($rect.Top -lt $screen.Top) {
+        $targetTop = $screen.Top
+    }
+    elseif ($rect.Bottom -gt $screen.Bottom) {
+        $targetTop = $screen.Bottom - $height
+    }
+
+    if ($targetLeft -ne $rect.Left -or $targetTop -ne $rect.Top) {
+        [ScreenshotWin32]::MoveWindow($WindowHandle, [int]$targetLeft, [int]$targetTop, [int]$width, [int]$height, $true) | Out-Null
+        Start-Sleep -Milliseconds 200
+        Write-Host ("Moved {0} into virtual screen bounds: {1},{2} ({3}x{4})" -f $Label, $targetLeft, $targetTop, $width, $height)
+    }
 }
 
 function Get-CaptureRect {
@@ -231,6 +301,7 @@ function Capture-Window {
     [ScreenshotWin32]::ShowWindow($WindowHandle, 9) | Out-Null
     [ScreenshotWin32]::SetForegroundWindow($WindowHandle) | Out-Null
     Start-Sleep -Milliseconds 350
+    Ensure-WindowInsideVirtualScreen -WindowHandle $WindowHandle -Label (Split-Path $Path -Leaf)
 
     $rect = Get-CaptureRect $WindowHandle
     $width = $rect.Right - $rect.Left
@@ -298,6 +369,10 @@ function Save-CroppedBitmap {
             $cropped = $Bitmap.Clone($rect, $Bitmap.PixelFormat)
             try {
                 $cropped.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+                return [pscustomobject]@{
+                    Width = $cropped.Width
+                    Height = $cropped.Height
+                }
             }
             finally {
                 $cropped.Dispose()
@@ -308,6 +383,10 @@ function Save-CroppedBitmap {
     }
 
     $Bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+    return [pscustomobject]@{
+        Width = $Bitmap.Width
+        Height = $Bitmap.Height
+    }
 }
 
 function Send-ModbusTraffic {
@@ -411,7 +490,7 @@ function Invoke-Capture {
         }
 
         if ($Surface -in @("grid-context-menu", "grid-header-menu")) {
-            Capture-ProcessWindows -ProcessId $process.Id -Path $targetPath
+            $captureInfo = Capture-ProcessWindows -ProcessId $process.Id -Path $targetPath
         }
         else {
             $captureHandle = Get-PreferredCaptureWindow -ProcessId $process.Id -Surface $Surface
@@ -419,10 +498,17 @@ function Invoke-Capture {
                 throw "Capture window not found for $Theme/$Tab/$Surface."
             }
 
-            Capture-Window -WindowHandle $captureHandle -Path $targetPath
+            $captureInfo = Capture-Window -WindowHandle $captureHandle -Path $targetPath
         }
 
-        Write-Host "Saved $Theme/$FileName"
+        $captureResults.Add([pscustomobject]@{
+            Theme = $Theme
+            File = $FileName
+            Path = $targetPath
+            Width = $captureInfo.Width
+            Height = $captureInfo.Height
+        })
+        Write-Host ("Saved {0}/{1} ({2}x{3})" -f $Theme, $FileName, $captureInfo.Width, $captureInfo.Height)
     }
     finally {
         if ($process -and -not $process.HasExited) {
@@ -454,21 +540,47 @@ $shots = @(
     @{ Tab = "Diagnostics"; File = "diagnostics.png"; Traffic = $true; Surface = "" }
 )
 
-$selectedShots = if ($ShotName -and $ShotName.Count -gt 0) {
-    $wanted = $ShotName | ForEach-Object { $_.ToLowerInvariant() }
-    @($shots | Where-Object { $wanted -contains $_.File.ToLowerInvariant() })
-}
-else {
-    $shots
+[string[]]$requestedShotNames = @()
+if ($null -ne $ShotName) {
+    $requestedShotNames = [string[]]$ShotName
 }
 
-if ($ShotName -and $selectedShots.Count -ne $ShotName.Count) {
+$selectedShots = [System.Collections.Generic.List[hashtable]]::new()
+if ($requestedShotNames.Count -gt 0) {
+    $wanted = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($name in $requestedShotNames) {
+        if (-not [string]::IsNullOrWhiteSpace($name)) {
+            $wanted.Add($name.Trim()) | Out-Null
+        }
+    }
+
+    foreach ($shot in $shots) {
+        if ($wanted.Contains([string]$shot.File)) {
+            $selectedShots.Add($shot) | Out-Null
+        }
+    }
+}
+else {
+    foreach ($shot in $shots) {
+        $selectedShots.Add($shot) | Out-Null
+    }
+}
+
+if ($requestedShotNames.Count -gt 0 -and $selectedShots.Count -ne $requestedShotNames.Count) {
     $known = ($shots | ForEach-Object { $_.File }) -join ", "
-    throw "One or more requested screenshots were not found. Known screenshots: $known"
+    $requested = ($requestedShotNames | ForEach-Object { "'$_'" }) -join ", "
+    $matched = ($selectedShots | ForEach-Object { "'$($_.File)'" }) -join ", "
+    throw "One or more requested screenshots were not found. Requested: $requested. Matched: $matched. Known screenshots: $known"
 }
 
 foreach ($theme in $Theme) {
     foreach ($shot in $selectedShots) {
         Invoke-Capture -Theme $theme -Tab $shot.Tab -FileName $shot.File -GenerateTraffic ([bool]$shot.Traffic) -Surface $shot.Surface
     }
+}
+
+Write-Host ""
+Write-Host "Screenshot report:"
+foreach ($result in $captureResults) {
+    Write-Host (" - {0}/{1}: {2}x{3}" -f $result.Theme, $result.File, $result.Width, $result.Height)
 }

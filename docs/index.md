@@ -37,6 +37,7 @@ Use ModbusLab when you need a controllable Modbus TCP device for:
 4. Connect your Modbus TCP client to the selected endpoint.
 5. Use Memory, Watches, Simulation, Rules, Reactions, and Traffic views to shape and inspect behavior.
 6. Use [Server Import And Export](user-guide/servers.md#import-and-export) or the optional [MCP Server](user-guide/mcp.md) when you need to move profiles or automate ModbusLab from an LLM client.
+7. Check [Release Notes](release-notes.md) when upgrading between builds.
 
 ## Official Builds And Source Builds
 
