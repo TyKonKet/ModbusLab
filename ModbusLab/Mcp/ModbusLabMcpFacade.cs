@@ -51,6 +51,7 @@ public sealed class ModbusLabMcpFacade(MainWindowViewModel viewModel, Dispatcher
                 x.Profile.UnitId,
                 x.Server.IsRunning,
                 simulationRunning = x.Simulator.IsRunning,
+                simulationRequested = x.SimulationRequested,
                 watches = x.Profile.WatchItems.Count,
                 simulationRules = x.Profile.SimulationRules.Count,
                 faultRules = x.Profile.FaultRules.Count,
@@ -382,17 +383,16 @@ public sealed class ModbusLabMcpFacade(MainWindowViewModel viewModel, Dispatcher
             var runtime = ResolveRuntime(server);
             if (!dryRun)
             {
-                if (running)
-                {
-                    runtime.Simulator.Start();
-                }
-                else
-                {
-                    runtime.Simulator.Stop();
-                }
+                _viewModel.SetSimulationRequested(runtime, running);
             }
 
-            return new { server = runtime.Profile.Name, simulationRunning = running, dryRun };
+            return new
+            {
+                server = runtime.Profile.Name,
+                simulationRequested = running,
+                simulationRunning = !dryRun && runtime.Simulator.IsRunning,
+                dryRun
+            };
         }, cancellationToken);
 
     public Task<string> WriteMemoryAsync(string? server, string area, int start, string valuesJson, bool dryRun, CancellationToken cancellationToken) =>
@@ -449,7 +449,7 @@ public sealed class ModbusLabMcpFacade(MainWindowViewModel viewModel, Dispatcher
             var runtime = ResolveRuntime(server);
             if (!dryRun)
             {
-                runtime.Profile.StartupSnapshot = runtime.Profile.Memory.Clone();
+                runtime.Profile.StartupSnapshot = runtime.Store.CreateMemorySnapshot();
                 runtime.Profile.StartupMemoryMode = StartupMemoryMode.RestoreSnapshot;
                 _viewModel.SaveNow();
             }
@@ -1009,7 +1009,8 @@ public sealed class ModbusLabMcpFacade(MainWindowViewModel viewModel, Dispatcher
         runtime.Profile.Name,
         runtime.Profile.Endpoint,
         runtime.Server.IsRunning,
-        simulationRunning = runtime.Simulator.IsRunning
+        simulationRunning = runtime.Simulator.IsRunning,
+        simulationRequested = runtime.SimulationRequested
     };
 
     private static object ApplyServerSettings(ServerProfile profile, ServerSettingsUpdate update, bool apply)

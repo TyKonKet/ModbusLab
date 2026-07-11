@@ -20,7 +20,7 @@ public partial class MainWindow
                 : Brushes.Gray;
 
         DiagServerTile.Value = runtime.Server.IsRunning ? "Running" : "Stopped";
-        DiagSimulationTile.Value = runtime.Simulator.IsRunning ? "Running" : _simulationRequested.Contains(runtime.Profile.Id) ? "Armed" : "Stopped";
+        DiagSimulationTile.Value = runtime.Simulator.IsRunning ? "Running" : runtime.SimulationRequested ? "Armed" : "Stopped";
         DiagTrafficTile.Value = $"{snapshot.Rps:N1} rps";
         DiagRequestsTile.Value = metrics.Requests.ToString("N0");
         DiagIssuesTile.Value = issueCount.ToString("N0");

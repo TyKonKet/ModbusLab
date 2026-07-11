@@ -70,7 +70,6 @@ public partial class MainWindow
                 await ModernDialog.ErrorAsync(this, "Start failed", error);
             }
 
-            ApplyRequestedSimulationState(selectedRuntime);
             RefreshInstanceList();
             RefreshLiveViews();
             if (options.SelectDemoRow)
@@ -105,7 +104,6 @@ public partial class MainWindow
                             await ModernDialog.ErrorAsync(this, "Start failed", error);
                         }
 
-                        ApplyRequestedSimulationState(runtime);
                     }
 
                     RefreshInstanceList();
@@ -253,7 +251,6 @@ public partial class MainWindow
 
             RefreshInstanceList();
             RefreshLiveViews();
-            ApplyRequestedSimulationState(runtime);
         }
     }
 
@@ -273,11 +270,6 @@ public partial class MainWindow
         foreach (var error in errors)
         {
             await ModernDialog.ErrorAsync(this, "Start failed", error);
-        }
-
-        foreach (var runtime in _viewModel.Runtimes.Values)
-        {
-            ApplyRequestedSimulationState(runtime);
         }
 
         RefreshInstanceList();

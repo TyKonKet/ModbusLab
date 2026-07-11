@@ -20,7 +20,6 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     private readonly McpHostService _mcpHost;
     private readonly DispatcherTimer _uiTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromSeconds(5) };
-    private readonly HashSet<Guid> _simulationRequested = [];
     private static readonly string[] ReactionTriggerScopeLabels =
     [
         "Client writes only",

@@ -75,6 +75,11 @@ public sealed partial class ModbusTcpServer
                 var isError = false;
                 try
                 {
+                    if (_profile.ResponseDelayMs > 0)
+                    {
+                        await Task.Delay(_profile.ResponseDelayMs, token);
+                    }
+
                     var request = ModbusRequestInfo.Parse(unitId, pdu);
                     TrackBlocks(request, client.Key, requestBytes.Length);
                     if (_profile.UnitId.HasValue && _profile.UnitId.Value != unitId)

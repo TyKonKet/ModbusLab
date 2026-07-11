@@ -19,8 +19,7 @@ public partial class MainWindow
             return;
         }
 
-        _simulationRequested.Add(runtime.Profile.Id);
-        ApplyRequestedSimulationState(runtime);
+        _viewModel.SetSimulationRequested(runtime, requested: true);
         RefreshLiveViews();
     }
 
@@ -31,8 +30,7 @@ public partial class MainWindow
             return;
         }
 
-        _simulationRequested.Remove(runtime.Profile.Id);
-        runtime.Simulator.Stop();
+        _viewModel.SetSimulationRequested(runtime, requested: false);
         RefreshLiveViews();
     }
 
@@ -413,8 +411,7 @@ public partial class MainWindow
 
     private void RefreshSimulationStatus(ServerRuntime runtime)
     {
-        ApplyRequestedSimulationState(runtime);
-        var requested = _simulationRequested.Contains(runtime.Profile.Id);
+        var requested = runtime.SimulationRequested;
         var running = runtime.Simulator.IsRunning;
         SimulationStatusDot.Fill = running ? Brushes.LimeGreen : Brushes.Gray;
         SimulationStatusText.Text = running
@@ -426,23 +423,6 @@ public partial class MainWindow
         StopSimulationButton.IsEnabled = requested;
     }
 
-    private void ApplyRequestedSimulationState(ServerRuntime runtime)
-    {
-        if (!_simulationRequested.Contains(runtime.Profile.Id))
-        {
-            runtime.Simulator.Stop();
-            return;
-        }
-
-        if (runtime.Server.IsRunning)
-        {
-            runtime.Simulator.Start();
-        }
-        else
-        {
-            runtime.Simulator.Stop();
-        }
-    }
 }
 
 

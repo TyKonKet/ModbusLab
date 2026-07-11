@@ -327,7 +327,7 @@ public sealed partial class ModbusTcpServer
 
     private static ushort ParseReactionValue(string value)
     {
-        if (TryParseBoolLike(value, out var bit))
+        if (bool.TryParse(value, out var bit))
         {
             return bit ? (ushort)1 : (ushort)0;
         }

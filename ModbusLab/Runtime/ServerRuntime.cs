@@ -15,5 +15,6 @@ public sealed class ServerRuntime
     public ModbusDataStore Store { get; }
     public ModbusTcpServer Server { get; }
     public SimulationEngine Simulator { get; }
+    public bool SimulationRequested { get; set; }
 }
 

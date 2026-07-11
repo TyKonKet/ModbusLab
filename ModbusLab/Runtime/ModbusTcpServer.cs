@@ -32,7 +32,7 @@ public sealed partial class ModbusTcpServer(ServerProfile profile, ModbusDataSto
     public bool IsRunning { get; private set; }
     public string? LastError { get; private set; }
 
-    public async Task StartAsync()
+    public async Task StartAsync(Action? initializeBeforeAcceptingClients = null)
     {
         if (IsRunning)
         {
@@ -41,24 +41,43 @@ public sealed partial class ModbusTcpServer(ServerProfile profile, ModbusDataSto
 
         LastError = null;
         var ip = IPAddress.Parse(_profile.BindAddress);
-        _listener = new TcpListener(ip, _profile.Port);
-        _listener.Server.ExclusiveAddressUse = true;
-        _listener.Start();
-        _cts = new CancellationTokenSource();
-        IsRunning = true;
-        _ = Task.Run(() => AcceptLoopAsync(_cts.Token));
-        await Task.CompletedTask;
+        var listener = new TcpListener(ip, _profile.Port);
+        listener.Server.ExclusiveAddressUse = true;
+        try
+        {
+            listener.Start();
+            initializeBeforeAcceptingClients?.Invoke();
+            _listener = listener;
+            _cts = new CancellationTokenSource();
+            IsRunning = true;
+            _ = Task.Run(() => AcceptLoopAsync(_cts.Token));
+            await Task.CompletedTask;
+        }
+        catch
+        {
+            listener.Stop();
+            _listener = null;
+            _cts?.Dispose();
+            _cts = null;
+            IsRunning = false;
+            throw;
+        }
     }
 
     public void Stop()
     {
         IsRunning = false;
-        _cts?.Cancel();
-        _listener?.Stop();
+        var cts = _cts;
+        var listener = _listener;
+        _cts = null;
+        cts?.Cancel();
+        listener?.Stop();
         foreach (var client in _clients.Values)
         {
             client.Close();
         }
+
+        cts?.Dispose();
     }
 
     public void DisconnectClient(string key)

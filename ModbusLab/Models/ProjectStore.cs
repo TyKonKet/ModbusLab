@@ -61,7 +61,6 @@ public static class ProjectStore
                 NormalizeServer(server);
                 server.Memory.EnsureDefaultSizes();
                 server.StartupSnapshot?.EnsureDefaultSizes();
-                ApplyStartupMemoryPolicy(server);
             }
 
             return model;
@@ -117,19 +116,6 @@ public static class ProjectStore
 
         var json = JsonSerializer.Serialize(model, JsonOptions);
         File.WriteAllText(CurrentPath, json);
-    }
-
-    private static void ApplyStartupMemoryPolicy(ServerProfile server)
-    {
-        switch (server.StartupMemoryMode)
-        {
-            case StartupMemoryMode.ClearOnStartup:
-                server.Memory = MemoryImage.CreateDefault();
-                break;
-            case StartupMemoryMode.RestoreSnapshot when server.StartupSnapshot is not null:
-                server.Memory = server.StartupSnapshot.Clone();
-                break;
-        }
     }
 
     private static void BackupExistingConfig()

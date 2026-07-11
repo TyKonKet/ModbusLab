@@ -160,8 +160,8 @@ public sealed class MainWindowViewModel(ProjectModel project)
 
         try
         {
-            ApplyStartupMemory(runtime.Profile);
-            await runtime.Server.StartAsync();
+            await runtime.Server.StartAsync(() => ApplyStartupMemory(runtime));
+            ApplyRequestedSimulationState(runtime);
             return null;
         }
         catch (SocketException ex)
@@ -238,6 +238,24 @@ public sealed class MainWindowViewModel(ProjectModel project)
         runtime.Server.Stop();
         runtime.Simulator.Stop();
         RefreshInstanceList(runtime.Profile.Id);
+    }
+
+    public void SetSimulationRequested(ServerRuntime runtime, bool requested)
+    {
+        runtime.SimulationRequested = requested;
+        ApplyRequestedSimulationState(runtime);
+    }
+
+    public static void ApplyRequestedSimulationState(ServerRuntime runtime)
+    {
+        if (runtime.SimulationRequested && runtime.Server.IsRunning)
+        {
+            runtime.Simulator.Start();
+        }
+        else
+        {
+            runtime.Simulator.Stop();
+        }
     }
 
     public void StopAll()
@@ -356,7 +374,7 @@ public sealed class MainWindowViewModel(ProjectModel project)
             return;
         }
 
-        runtime.Profile.StartupSnapshot = runtime.Profile.Memory.Clone();
+        runtime.Profile.StartupSnapshot = runtime.Store.CreateMemorySnapshot();
         runtime.Profile.StartupMemoryMode = StartupMemoryMode.RestoreSnapshot;
         SaveNow();
     }
@@ -826,15 +844,15 @@ public sealed class MainWindowViewModel(ProjectModel project)
         }
     }
 
-    public static void ApplyStartupMemory(ServerProfile profile)
+    public static void ApplyStartupMemory(ServerRuntime runtime)
     {
-        switch (profile.StartupMemoryMode)
+        switch (runtime.Profile.StartupMemoryMode)
         {
             case StartupMemoryMode.ClearOnStartup:
-                profile.Memory = MemoryImage.CreateDefault();
+                runtime.Store.ClearAllMemory(markAccess: false);
                 break;
-            case StartupMemoryMode.RestoreSnapshot when profile.StartupSnapshot is not null:
-                profile.Memory = profile.StartupSnapshot.Clone();
+            case StartupMemoryMode.RestoreSnapshot when runtime.Profile.StartupSnapshot is not null:
+                runtime.Store.ApplyMemoryImage(runtime.Profile.StartupSnapshot, markAccess: false);
                 break;
         }
     }
