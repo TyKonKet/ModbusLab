@@ -2,7 +2,7 @@
 
 This page summarizes user-facing changes by release. It focuses on features, workflow improvements, compatibility notes, and fixes that matter when upgrading or evaluating a new build.
 
-## Unreleased
+## 1.0.1
 
 ### Added
 
