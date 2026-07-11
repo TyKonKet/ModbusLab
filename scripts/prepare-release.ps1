@@ -49,8 +49,12 @@ try {
     Write-Host "Preparing ModbusLab release $Version"
     Set-ProjectVersion -Path $projectPath
 
-    Invoke-Checked "Build" {
-        dotnet build .\ModbusLab.slnx -c $Configuration
+    Invoke-Checked "Build (warnings as errors)" {
+        dotnet build .\ModbusLab.slnx -c $Configuration /warnaserror
+    }
+
+    Invoke-Checked "Tests" {
+        dotnet test .\ModbusLab.slnx -c $Configuration --no-build --no-restore
     }
 
     if (-not $SkipScreenshots) {

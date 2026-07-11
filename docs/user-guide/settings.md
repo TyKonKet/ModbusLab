@@ -11,6 +11,10 @@ Per-server settings control endpoint, identity, data representation, write behav
 
 Stop the server before changing endpoint or protocol behavior settings.
 
+Startup memory is applied only after the TCP endpoint has bound successfully. **Keep last state** preserves current memory, **Clear on startup** clears every area, and **Restore snapshot** copies the captured snapshot into the existing runtime memory. A failed bind never changes memory.
+
+**Response delay** is applied once to every completed request path, including exception responses and connection drops. When a matching fault rule also has a delay, the two delays are additive.
+
 Open per-server settings by selecting a server and choosing **Settings** in the main navigation. You can also right-click a server in the server list and choose **Server settings**.
 
 ## Application Settings
@@ -79,6 +83,10 @@ Use layout reset actions if a grid or window becomes inconvenient after experime
 
 ## Project Storage
 
-ModbusLab stores its active configuration in the current user's local application data folder and keeps best-effort backups when saving.
+ModbusLab stores its active configuration in the current user's local application data folder. Project format 2 saves through a verified temporary file in the same directory, creates a backup, and atomically replaces the active file.
+
+Unversioned projects are treated as format 1 and migrated automatically. Invalid legacy rules and duplicate Watch names remain intact and are reported in Diagnostics; editing them requires satisfying the current validation rules.
+
+If the active JSON is corrupt, ModbusLab preserves it before loading the newest valid backup or offering to create a new project. No recovery repair is written until you confirm it. A project from a future unsupported format blocks startup without being overwritten.
 
 This keeps runtime configuration separate from the source repository and makes the published executable self-contained.

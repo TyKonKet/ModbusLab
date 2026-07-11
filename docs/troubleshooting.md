@@ -66,15 +66,37 @@ The MCP endpoint is loopback-only. Remote machines cannot connect to it directly
 
 Mutating MCP tools require **Allow mutations** to be enabled. Many tools also support `dryRun`; when `dryRun` is `true`, ModbusLab validates the request and reports the expected effect without changing the workspace.
 
+Mutation permission is off by default and cannot be enabled through MCP. Enable it in the local Application Settings window. A remote client may disable its existing mutation permission, but it cannot subsequently re-enable it.
+
+## Project Recovery Appears At Startup
+
+If the active project JSON is corrupt, ModbusLab preserves it as `ModbusLab.corrupt.<timestamp>.modbuslab.json` before offering any repair:
+
+- if a valid backup exists, the newest valid backup by modification time is loaded and the app asks before repairing the active file;
+- corrupt or unsupported backups are skipped while searching for an older valid backup;
+- if no valid backup exists, choose **Create new project** to save a default project or **Exit** to leave the active file untouched.
+
+Autosave, MCP, update checks, and automatic server restoration do not start until recovery is confirmed. If the original file cannot be preserved, recovery is blocked.
+
+If a project was written by a newer unsupported format version, install a compatible ModbusLab version. ModbusLab does not fall back to a backup or overwrite a future-version project.
+
+## Project Save Failed
+
+Save failures appear in the status area and Diagnostics. The last successful save time is retained so it is not confused with a failed attempt.
+
+Check that the project directory is writable and has free space. Saves are written to a temporary file in the same directory, deserialized for verification, backed up, and then atomically replace the active file. A failure before replacement leaves the active project unchanged.
+
 ## Build From Source Fails
 
-Confirm that you are on Windows and have a compatible .NET SDK:
+Confirm that you are on Windows and have the SDK selected by the repository's `global.json`:
 
 ```powershell
 dotnet --info
-dotnet build .\ModbusLab.slnx
+dotnet --version
+dotnet build .\ModbusLab.slnx -c Release /warnaserror
+dotnet test .\ModbusLab.slnx -c Release --no-build --no-restore
 ```
 
-The app targets `net11.0-windows` and uses WPF, so non-Windows builds are not supported.
+The app targets `net11.0-windows` and uses WPF, so non-Windows builds are not supported. The pinned SDK is a prerelease; install the version named in `global.json` or a compatible newer patch allowed by its roll-forward policy.
 
 If a build fails because `ModbusLab.exe` is locked, close the running app and build again. This can happen when rebuilding while testing the desktop app.
