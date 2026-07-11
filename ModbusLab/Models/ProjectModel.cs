@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 namespace ModbusLab.Models;
 public sealed class ProjectModel
 {
+    public int FormatVersion { get; set; } = ProjectStore.CurrentFormatVersion;
     public List<ServerProfile> Servers { get; set; } = [];
     public AppThemeMode? ThemeMode { get; set; }
     public int AddressBase { get; set; }

@@ -61,6 +61,16 @@ public partial class MainWindow
     {
         var options = AppRuntimeOptions.Current;
         WpfThemeService.Apply(options.ResolveTheme(_viewModel.Project.EffectiveThemeMode), this);
+
+        if (!await ConfirmProjectRecoveryAsync())
+        {
+            Close();
+            return;
+        }
+
+        _runtimeServicesStarted = true;
+        _saveTimer.Start();
+        await RestartMcpHostAsync();
         var updateCheckTask = BeginUpdateCheckOnStartup();
 
         if (options.StartSelectedServer && SelectedRuntime is { } selectedRuntime)
@@ -116,20 +126,97 @@ public partial class MainWindow
         await CompleteUpdateCheckOnStartupAsync(updateCheckTask);
     }
 
+    private async Task<bool> ConfirmProjectRecoveryAsync()
+    {
+        if (_projectLoadResult.RecoveryState == ProjectRecoveryState.RecoveredFromBackup)
+        {
+            var confirmed = await ModernDialog.ConfirmAsync(
+                this,
+                "Project recovered from backup",
+                "The active project was corrupt. ModbusLab loaded the newest valid backup and preserved the corrupt file.\r\n\r\n" +
+                $"Backup: {_projectLoadResult.BackupPath}\r\n" +
+                $"Preserved file: {_projectLoadResult.CorruptFilePath}\r\n\r\n" +
+                "Repair the active project with the recovered data?",
+                "Repair project",
+                "Exit");
+            if (!confirmed)
+            {
+                return false;
+            }
+
+            return await SaveRecoveredProjectAsync();
+        }
+
+        if (_projectLoadResult.RecoveryState == ProjectRecoveryState.NeedsNewProjectConfirmation)
+        {
+            var confirmed = await ModernDialog.ConfirmAsync(
+                this,
+                "No valid project backup",
+                "The active project was corrupt and no valid backup could be loaded. The corrupt file was preserved.\r\n\r\n" +
+                $"Preserved file: {_projectLoadResult.CorruptFilePath}\r\n\r\n" +
+                "Create and save a new default project?",
+                "Create new project",
+                "Exit");
+            if (!confirmed)
+            {
+                return false;
+            }
+
+            return await SaveRecoveredProjectAsync();
+        }
+
+        _allowProjectSaveOnClose = true;
+        return true;
+    }
+
+    private async Task<bool> SaveRecoveredProjectAsync()
+    {
+        var saveResult = _viewModel.SaveNow(createBackup: false);
+        if (!saveResult.Success || saveResult.Suppressed)
+        {
+            await ModernDialog.ErrorAsync(
+                this,
+                "Recovery could not be completed",
+                "The active project was not replaced.\r\n\r\n" +
+                (saveResult.Suppressed ? "Saving is disabled for this run." : saveResult.ErrorMessage));
+            return false;
+        }
+
+        _allowProjectSaveOnClose = true;
+        return true;
+    }
+
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
+        _saveTimer.Stop();
+        _uiTimer.Stop();
         CancelUpdateCheck();
-        SaveUiState();
+        if (_allowProjectSaveOnClose)
+        {
+            SaveUiState(save: false);
+        }
+
         WpfThemeService.Unwatch(this);
-        _mcpHost.StopForShutdown();
+        if (_runtimeServicesStarted)
+        {
+            _mcpHost.StopForShutdown();
+        }
+
         foreach (var runtime in _viewModel.Runtimes.Values)
         {
-            runtime.Profile.WasRunningOnShutdown = runtime.Server.IsRunning;
+            if (_allowProjectSaveOnClose)
+            {
+                runtime.Profile.WasRunningOnShutdown = runtime.Server.IsRunning;
+            }
+
             runtime.Server.Stop();
             runtime.Simulator.Stop();
         }
 
-        _viewModel.SaveNow();
+        if (_allowProjectSaveOnClose)
+        {
+            _viewModel.SaveNow();
+        }
     }
 
     private void RefreshInstanceList()

@@ -7,7 +7,7 @@ using System.Net.Sockets;
 
 namespace ModbusLab.ViewModels;
 
-public sealed class MainWindowViewModel(ProjectModel project)
+public sealed class MainWindowViewModel(ProjectModel project, IReadOnlyList<ValidationIssue>? projectWarnings = null)
 {
     private LastMetricSample? _lastSample;
     private readonly Dictionary<string, ClientRateSample> _clientSamples = [];
@@ -26,6 +26,8 @@ public sealed class MainWindowViewModel(ProjectModel project)
     public ObservableCollection<ModbusLogEntry> LogRows { get; } = [];
     public ObservableCollection<FunctionCountRow> FunctionRows { get; } = [];
     public DateTimeOffset? LastSavedAt { get; private set; }
+    public string? LastSaveError { get; private set; }
+    public IReadOnlyList<ValidationIssue> ProjectWarnings { get; private set; } = projectWarnings ?? [];
 
     public ServerRuntime? SelectedRuntime { get; set; }
 
@@ -815,10 +817,17 @@ public sealed class MainWindowViewModel(ProjectModel project)
         }
     }
 
-    public void SaveNow(bool createBackup = true)
+    public ProjectSaveResult SaveNow(bool createBackup = true)
     {
-        ProjectStore.Save(Project, createBackup);
-        LastSavedAt = DateTimeOffset.Now;
+        ProjectWarnings = DomainValidator.ValidateProject(Project);
+        var result = ProjectStore.Save(Project, createBackup);
+        LastSaveError = result.Success ? null : result.ErrorMessage ?? "The project could not be saved.";
+        if (result.SavedAt.HasValue)
+        {
+            LastSavedAt = result.SavedAt;
+        }
+
+        return result;
     }
 
     public int NextAvailablePort()

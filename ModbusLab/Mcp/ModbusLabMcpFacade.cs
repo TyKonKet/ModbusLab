@@ -38,6 +38,8 @@ public sealed class ModbusLabMcpFacade(MainWindowViewModel viewModel, Dispatcher
                 _viewModel.Project.Mcp.AllowMutations
             },
             host = _mcpHostStatusFactory?.Invoke(),
+            projectWarnings = _viewModel.ProjectWarnings,
+            lastSaveError = _viewModel.LastSaveError,
             diagnostics = McpDiagnosticLog.Snapshot().Take(25)
         }, cancellationToken);
 
@@ -168,6 +170,8 @@ public sealed class ModbusLabMcpFacade(MainWindowViewModel viewModel, Dispatcher
                 clients = runtime.Server.GetClientsSnapshot(),
                 blocks = runtime.Server.GetBlocksSnapshot().Take(500),
                 logs = runtime.Server.GetLogsSnapshot().Take(500),
+                projectWarnings = _viewModel.ProjectWarnings,
+                lastSaveError = _viewModel.LastSaveError,
                 mcp = McpDiagnosticLog.Snapshot().Take(100)
             };
         }, cancellationToken);
