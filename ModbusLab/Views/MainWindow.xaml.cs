@@ -16,11 +16,11 @@ namespace ModbusLab;
 public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 {
     private readonly MainWindowViewModel _viewModel;
+    private readonly ProjectLoadResult _projectLoadResult;
     private readonly ModbusLabMcpFacade _mcpFacade;
     private readonly McpHostService _mcpHost;
     private readonly DispatcherTimer _uiTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private readonly DispatcherTimer _saveTimer = new() { Interval = TimeSpan.FromSeconds(5) };
-    private readonly HashSet<Guid> _simulationRequested = [];
     private static readonly string[] ReactionTriggerScopeLabels =
     [
         "Client writes only",
@@ -35,10 +35,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
     private ContextMenu? _automationContextMenu;
     private Window? _automationMenuPreviewWindow;
     private readonly Dictionary<DataGrid, Dictionary<string, GridColumnLayout>> _defaultGridColumnLayouts = [];
+    private bool _allowProjectSaveOnClose;
+    private bool _runtimeServicesStarted;
 
-    public MainWindow()
+    public MainWindow(ProjectLoadResult projectLoadResult)
     {
-        _viewModel = new MainWindowViewModel(ProjectStore.Load());
+        _projectLoadResult = projectLoadResult;
+        _allowProjectSaveOnClose = projectLoadResult.RecoveryState == ProjectRecoveryState.None;
+        _viewModel = new MainWindowViewModel(projectLoadResult.Project, projectLoadResult.Warnings);
         _mcpFacade = new ModbusLabMcpFacade(_viewModel, Dispatcher);
         _mcpHost = new McpHostService(_mcpFacade);
         _mcpFacade.ConfigureMcpHost(
@@ -60,11 +64,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
         _saveTimer.Tick += (_, _) =>
         {
             SaveUiState();
-            _viewModel.SaveNow(createBackup: false);
         };
         _uiTimer.Start();
-        _saveTimer.Start();
-        _ = RestartMcpHostAsync();
     }
 
     private ServerRuntime? SelectedRuntime => _viewModel.SelectedRuntime;

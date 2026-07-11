@@ -26,12 +26,25 @@ public partial class App : Application
         ProjectStore.ConfigurePath(AppRuntimeOptions.Current.SettingsPath);
         ProjectStore.SuppressSave = AppRuntimeOptions.Current.IsAutomationRun;
 
-        var project = ProjectStore.Load();
-        WpfThemeService.Apply(AppRuntimeOptions.Current.ResolveTheme(project.EffectiveThemeMode));
+        var loadResult = ProjectStore.Load();
+        WpfThemeService.Apply(AppRuntimeOptions.Current.ResolveTheme(loadResult.Project.EffectiveThemeMode));
 
         base.OnStartup(e);
 
-        MainWindow = new MainWindow();
+        if (!loadResult.CanContinue)
+        {
+            MessageBox.Show(
+                $"{loadResult.ErrorMessage}\r\n\r\nThe active project was not changed.\r\n{ProjectStore.CurrentPath}",
+                loadResult.RecoveryState == ProjectRecoveryState.UnsupportedVersion
+                    ? "Unsupported project version"
+                    : "Project could not be opened",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            Shutdown();
+            return;
+        }
+
+        MainWindow = new MainWindow(loadResult);
         MainWindow.Show();
     }
 

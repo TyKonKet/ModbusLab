@@ -1,5 +1,6 @@
 using ModbusLab.Models;
 using ModbusLab.Services;
+using ModbusLab.Validation;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -130,6 +131,29 @@ public partial class ReactionEditorWindow
         Rule.TargetAddress = ReadNumber(TargetAddressNumber, 0, 9999);
         Rule.Value = BuildEffectValue();
         Rule.DelayMs = ReadNumber(DelayNumber, 0, 600_000);
+        var domainValidation = DomainValidator.ValidateReaction(Rule, _watches);
+        if (!domainValidation.IsValid)
+        {
+            var issue = domainValidation.Issues[0];
+            await ModernDialog.WarningAsync(this, "Invalid reaction", issue.Message);
+            Control domainFocusTarget = issue.Field switch
+            {
+                nameof(WriteReactionRule.TriggerWatchName) => TriggerWatchCombo,
+                nameof(WriteReactionRule.TriggerAddress) => TriggerAddressNumber,
+                nameof(WriteReactionRule.MatchValue) => MatchOperatorCombo,
+                nameof(WriteReactionRule.MatchOperator) => MatchOperatorCombo,
+                nameof(WriteReactionRule.TargetWatchName) => TargetWatchCombo,
+                nameof(WriteReactionRule.TargetAddress) => TargetAddressNumber,
+                nameof(WriteReactionRule.Action) => ActionCombo,
+                nameof(WriteReactionRule.Value) => ValueNumber,
+                nameof(WriteReactionRule.DelayMs) => DelayNumber,
+                _ => NameText
+            };
+            domainFocusTarget.Focus();
+            return;
+        }
+
+        Rule.Name = domainValidation.NormalizedValue.Name;
         DialogResult = true;
     }
 

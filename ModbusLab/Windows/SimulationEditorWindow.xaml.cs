@@ -1,6 +1,7 @@
 using ModbusLab.Models;
 using ModbusLab.Runtime;
 using ModbusLab.Services;
+using ModbusLab.Validation;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -107,6 +108,36 @@ public partial class SimulationEditorWindow
         Rule.MaxHits = ReadLong(MaxHitsNumber, 0, 1_000_000);
         Rule.PhaseOffsetMs = ReadNumber(PhaseOffsetNumber, 0, 600_000);
         Rule.JitterMs = ReadNumber(JitterNumber, 0, 600_000);
+        var domainValidation = DomainValidator.ValidateSimulationRule(Rule, _watches);
+        if (!domainValidation.IsValid)
+        {
+            var issue = domainValidation.Issues[0];
+            await ModernDialog.WarningAsync(this, "Invalid simulation rule", issue.Message);
+            Control domainFocusTarget = issue.Field switch
+            {
+                nameof(SimulationRule.TargetWatchName) => TargetWatchCombo,
+                nameof(SimulationRule.StartAddress) => StartAddressNumber,
+                nameof(SimulationRule.Count) => CountNumber,
+                nameof(SimulationRule.Mode) => ModeCombo,
+                nameof(SimulationRule.PeriodMs) => PeriodNumber,
+                nameof(SimulationRule.Minimum) => MinimumNumber,
+                nameof(SimulationRule.Maximum) => MaximumNumber,
+                nameof(SimulationRule.Step) => StepNumber,
+                nameof(SimulationRule.BaseValue) => BaseValueNumber,
+                nameof(SimulationRule.NoiseAmplitude) => NoiseAmplitudeNumber,
+                nameof(SimulationRule.DutyCyclePercent) => DutyCycleNumber,
+                nameof(SimulationRule.PulseWidthMs) => PulseWidthNumber,
+                nameof(SimulationRule.InitialDelayMs) => InitialDelayNumber,
+                nameof(SimulationRule.DurationMs) => DurationNumber,
+                nameof(SimulationRule.MaxHits) => MaxHitsNumber,
+                nameof(SimulationRule.PhaseOffsetMs) => PhaseOffsetNumber,
+                nameof(SimulationRule.JitterMs) => JitterNumber,
+                _ => ModeCombo
+            };
+            domainFocusTarget.Focus();
+            return;
+        }
+
         DialogResult = true;
     }
 

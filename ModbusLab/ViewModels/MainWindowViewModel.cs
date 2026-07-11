@@ -1,12 +1,13 @@
 using ModbusLab.Models;
 using ModbusLab.Runtime;
+using ModbusLab.Validation;
 using System.Collections.ObjectModel;
 using System.Net;
 using System.Net.Sockets;
 
 namespace ModbusLab.ViewModels;
 
-public sealed class MainWindowViewModel(ProjectModel project)
+public sealed class MainWindowViewModel(ProjectModel project, IReadOnlyList<ValidationIssue>? projectWarnings = null)
 {
     private LastMetricSample? _lastSample;
     private readonly Dictionary<string, ClientRateSample> _clientSamples = [];
@@ -25,6 +26,8 @@ public sealed class MainWindowViewModel(ProjectModel project)
     public ObservableCollection<ModbusLogEntry> LogRows { get; } = [];
     public ObservableCollection<FunctionCountRow> FunctionRows { get; } = [];
     public DateTimeOffset? LastSavedAt { get; private set; }
+    public string? LastSaveError { get; private set; }
+    public IReadOnlyList<ValidationIssue> ProjectWarnings { get; private set; } = projectWarnings ?? [];
 
     public ServerRuntime? SelectedRuntime { get; set; }
 
@@ -94,6 +97,8 @@ public sealed class MainWindowViewModel(ProjectModel project)
         }
 
         var clone = runtime.Profile.CloneAs($"{runtime.Profile.Name} copy", NextAvailablePort());
+        DomainValidator.ThrowIfInvalid(new ValidationResult<ServerProfile>(clone, DomainValidator.ValidateProject(
+            new ProjectModel { Servers = [clone] })));
         Project.Servers.Add(clone);
         var cloneRuntime = new ServerRuntime(clone);
         Runtimes[clone.Id] = cloneRuntime;
@@ -105,13 +110,7 @@ public sealed class MainWindowViewModel(ProjectModel project)
 
     public ServerRuntime ImportServer(ServerProfile importedProfile)
     {
-        ProjectStore.NormalizeServer(importedProfile);
-
-        var name = NextImportedServerName(importedProfile.Name);
-        var imported = importedProfile.CloneAs(name, NextAvailablePort());
-        imported.Id = Guid.NewGuid();
-        imported.WasRunningOnShutdown = false;
-        ProjectStore.NormalizeServer(imported);
+        var imported = PrepareImportedServer(importedProfile);
 
         Project.Servers.Add(imported);
         var runtime = new ServerRuntime(imported);
@@ -120,6 +119,19 @@ public sealed class MainWindowViewModel(ProjectModel project)
         RefreshInstanceList(imported.Id);
         SaveNow();
         return runtime;
+    }
+
+    public ServerProfile PrepareImportedServer(ServerProfile importedProfile)
+    {
+        ProjectStore.NormalizeServer(importedProfile);
+        var name = NextImportedServerName(importedProfile.Name);
+        var imported = importedProfile.CloneAs(name, NextAvailablePort());
+        imported.Id = Guid.NewGuid();
+        imported.WasRunningOnShutdown = false;
+        ProjectStore.NormalizeServer(imported);
+        DomainValidator.ThrowIfInvalid(new ValidationResult<ServerProfile>(imported, DomainValidator.ValidateProject(
+            new ProjectModel { Servers = [imported] })));
+        return imported;
     }
 
     public ServerRuntime? DeleteSelectedServer()
@@ -160,8 +172,8 @@ public sealed class MainWindowViewModel(ProjectModel project)
 
         try
         {
-            ApplyStartupMemory(runtime.Profile);
-            await runtime.Server.StartAsync();
+            await runtime.Server.StartAsync(() => ApplyStartupMemory(runtime));
+            ApplyRequestedSimulationState(runtime);
             return null;
         }
         catch (SocketException ex)
@@ -238,6 +250,24 @@ public sealed class MainWindowViewModel(ProjectModel project)
         runtime.Server.Stop();
         runtime.Simulator.Stop();
         RefreshInstanceList(runtime.Profile.Id);
+    }
+
+    public void SetSimulationRequested(ServerRuntime runtime, bool requested)
+    {
+        runtime.SimulationRequested = requested;
+        ApplyRequestedSimulationState(runtime);
+    }
+
+    public static void ApplyRequestedSimulationState(ServerRuntime runtime)
+    {
+        if (runtime.SimulationRequested && runtime.Server.IsRunning)
+        {
+            runtime.Simulator.Start();
+        }
+        else
+        {
+            runtime.Simulator.Stop();
+        }
     }
 
     public void StopAll()
@@ -356,7 +386,7 @@ public sealed class MainWindowViewModel(ProjectModel project)
             return;
         }
 
-        runtime.Profile.StartupSnapshot = runtime.Profile.Memory.Clone();
+        runtime.Profile.StartupSnapshot = runtime.Store.CreateMemorySnapshot();
         runtime.Profile.StartupMemoryMode = StartupMemoryMode.RestoreSnapshot;
         SaveNow();
     }
@@ -661,15 +691,22 @@ public sealed class MainWindowViewModel(ProjectModel project)
     {
         foreach (var item in runtime.Profile.WatchItems)
         {
-            NormalizeWatchItem(item);
+            var validation = DomainValidator.ValidateWatch(item, runtime.Profile.WatchItems, item);
+            if (!validation.IsValid)
+            {
+                item.DisplayValue = "n/a";
+                continue;
+            }
+
+            var normalized = validation.NormalizedValue;
             try
             {
                 item.DisplayValue = runtime.Store.ReadFormattedWatchValue(
-                    item.Area,
-                    item.Address,
-                    item.DataType,
-                    item.Count,
-                    item.StringFormat,
+                    normalized.Area,
+                    normalized.Address,
+                    normalized.DataType,
+                    normalized.Count,
+                    normalized.StringFormat,
                     runtime.Profile.ByteOrder,
                     runtime.Profile.WordOrder,
                     markAccess: false);
@@ -683,7 +720,10 @@ public sealed class MainWindowViewModel(ProjectModel project)
 
     public void WriteWatchValue(ServerRuntime runtime, WatchItem item, string value)
     {
-        NormalizeWatchItem(item);
+        var validation = DomainValidator.ValidateWatch(item, runtime.Profile.WatchItems, item);
+        DomainValidator.ThrowIfInvalid(validation);
+        DomainValidator.ThrowIfInvalid(DomainValidator.ValidateWatchValue(validation.NormalizedValue, value, runtime.Profile.ByteOrder, runtime.Profile.WordOrder));
+        CopyNormalizedWatch(validation.NormalizedValue, item);
         runtime.Store.WriteFormattedWatchValue(
             item.Area,
             item.Address,
@@ -701,13 +741,18 @@ public sealed class MainWindowViewModel(ProjectModel project)
 
     public static void NormalizeWatchItem(WatchItem item)
     {
-        item.Enabled = true;
-        item.DataType = WatchDataTypes.NormalizeForArea(item.Area, item.DataType);
-        item.StringFormat = WatchStringFormats.Normalize(item.StringFormat);
-        item.Address = Math.Clamp(item.Address, 0, 9999);
-        item.Count = WatchDataTypes.IsVariableCount(item.DataType)
-            ? Math.Clamp(item.Count, 1, 125)
-            : WatchDataTypes.RegisterCount(item.DataType);
+        CopyNormalizedWatch(DomainValidator.ValidateWatch(item).NormalizedValue, item);
+    }
+
+    private static void CopyNormalizedWatch(WatchItem source, WatchItem target)
+    {
+        target.Enabled = source.Enabled;
+        target.Name = source.Name;
+        target.Area = source.Area;
+        target.Address = source.Address;
+        target.DataType = source.DataType;
+        target.Count = source.Count;
+        target.StringFormat = source.StringFormat;
     }
 
     private static int GetWatchRangeLength(WatchItem item)
@@ -781,10 +826,17 @@ public sealed class MainWindowViewModel(ProjectModel project)
         }
     }
 
-    public void SaveNow(bool createBackup = true)
+    public ProjectSaveResult SaveNow(bool createBackup = true)
     {
-        ProjectStore.Save(Project, createBackup);
-        LastSavedAt = DateTimeOffset.Now;
+        ProjectWarnings = DomainValidator.ValidateProject(Project);
+        var result = ProjectStore.Save(Project, createBackup);
+        LastSaveError = result.Success ? null : result.ErrorMessage ?? "The project could not be saved.";
+        if (result.SavedAt.HasValue)
+        {
+            LastSavedAt = result.SavedAt;
+        }
+
+        return result;
     }
 
     public int NextAvailablePort()
@@ -826,15 +878,15 @@ public sealed class MainWindowViewModel(ProjectModel project)
         }
     }
 
-    public static void ApplyStartupMemory(ServerProfile profile)
+    public static void ApplyStartupMemory(ServerRuntime runtime)
     {
-        switch (profile.StartupMemoryMode)
+        switch (runtime.Profile.StartupMemoryMode)
         {
             case StartupMemoryMode.ClearOnStartup:
-                profile.Memory = MemoryImage.CreateDefault();
+                runtime.Store.ClearAllMemory(markAccess: false);
                 break;
-            case StartupMemoryMode.RestoreSnapshot when profile.StartupSnapshot is not null:
-                profile.Memory = profile.StartupSnapshot.Clone();
+            case StartupMemoryMode.RestoreSnapshot when runtime.Profile.StartupSnapshot is not null:
+                runtime.Store.ApplyMemoryImage(runtime.Profile.StartupSnapshot, markAccess: false);
                 break;
         }
     }

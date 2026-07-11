@@ -30,7 +30,7 @@ public partial class MainWindow
         }
     }
 
-    private void SaveUiState()
+    private void SaveUiState(bool save = true)
     {
         if (_loadingUiState)
         {
@@ -63,7 +63,10 @@ public partial class MainWindow
             _viewModel.Project.UiState.GridColumnWidths.Remove(gridKey);
         }
 
-        _viewModel.SaveNow(createBackup: false);
+        if (save)
+        {
+            _viewModel.SaveNow(createBackup: false);
+        }
     }
 
     private void ApplyWindowPlacement()

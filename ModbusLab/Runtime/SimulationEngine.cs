@@ -112,15 +112,29 @@ public sealed class SimulationEngine(ServerProfile profile, ModbusDataStore stor
     {
         var count = Math.Max(1, rule.Count);
         var elapsed = GetElapsed(rule, tick);
+        var values = new double[count];
 
         for (var i = 0; i < count; i++)
         {
-            var address = rule.StartAddress + i;
             var advanceState = rule.Mode == SimulationMode.Counter || i == 0;
-            var value = SimulationSignalEvaluator.Evaluate(rule, elapsed, rule.HitCount, i, _random, advanceState);
-            WriteAddressValue(rule.Area, address, value);
-            rule.LastValueDisplay = SimulationSignalEvaluator.FormatValue(value);
+            values[i] = SimulationSignalEvaluator.Evaluate(rule, elapsed, rule.HitCount, i, _random, advanceState);
         }
+
+        if (rule.Area is MemoryArea.Coils or MemoryArea.DiscreteInputs)
+        {
+            _store.WriteBits(rule.Area, rule.StartAddress, [.. values.Select(value => Math.Abs(value) > 0.00001)], markAccess: false);
+        }
+        else
+        {
+            _store.WriteRegisters(
+                rule.Area,
+                rule.StartAddress,
+                [.. values.Select(value => (ushort)Math.Clamp((int)Math.Round(value), ushort.MinValue, ushort.MaxValue))],
+                markAccess: false);
+        }
+
+        _server.ApplyLocalWriteReactions(rule.Area, rule.StartAddress, count);
+        rule.LastValueDisplay = SimulationSignalEvaluator.FormatValue(values[^1]);
 
         rule.LastError = "";
     }
@@ -148,19 +162,6 @@ public sealed class SimulationEngine(ServerProfile profile, ModbusDataStore stor
         _server.ApplyLocalWriteReactions(watch.Area, watch.Address, GetWatchRangeLength(watch));
         rule.LastValueDisplay = formatted;
         rule.LastError = "";
-    }
-
-    private void WriteAddressValue(MemoryArea area, int address, double value)
-    {
-        if (area is MemoryArea.Coils or MemoryArea.DiscreteInputs)
-        {
-            _store.WriteBit(area, address, Math.Abs(value) > 0.00001, markAccess: false);
-            return;
-        }
-
-        var rounded = (int)Math.Round(value);
-        var register = (ushort)Math.Clamp(rounded, ushort.MinValue, ushort.MaxValue);
-        _store.WriteRegister(area, address, register, markAccess: false);
     }
 
     private int NextPeriod(int period, int jitter)

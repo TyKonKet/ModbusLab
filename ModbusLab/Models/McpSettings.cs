@@ -8,7 +8,7 @@ public sealed class McpSettings
     public int Port { get; set; } = 8765;
     public string AccessToken { get; set; } = GenerateAccessToken();
     public bool RequireToken { get; set; } = true;
-    public bool AllowMutations { get; set; } = true;
+    public bool AllowMutations { get; set; }
 
     public static string GenerateAccessToken()
     {

@@ -67,6 +67,55 @@ public sealed class ModbusDataStore
         };
     }
 
+    public MemoryImage CreateMemorySnapshot()
+    {
+        lock (_sync)
+        {
+            return _memory.Clone();
+        }
+    }
+
+    public void ClearAllMemory(bool markAccess = false)
+    {
+        lock (_sync)
+        {
+            Array.Clear(_memory.Coils);
+            Array.Clear(_memory.DiscreteInputs);
+            Array.Clear(_memory.HoldingRegisters);
+            Array.Clear(_memory.InputRegisters);
+
+            if (markAccess)
+            {
+                Mark(MemoryArea.Coils, 0, _memory.Coils.Length, true);
+                Mark(MemoryArea.DiscreteInputs, 0, _memory.DiscreteInputs.Length, true);
+                Mark(MemoryArea.HoldingRegisters, 0, _memory.HoldingRegisters.Length, true);
+                Mark(MemoryArea.InputRegisters, 0, _memory.InputRegisters.Length, true);
+            }
+        }
+    }
+
+    public void ApplyMemoryImage(MemoryImage source, bool markAccess = false)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        source.EnsureDefaultSizes();
+
+        lock (_sync)
+        {
+            CopyArea(source.Coils, _memory.Coils);
+            CopyArea(source.DiscreteInputs, _memory.DiscreteInputs);
+            CopyArea(source.HoldingRegisters, _memory.HoldingRegisters);
+            CopyArea(source.InputRegisters, _memory.InputRegisters);
+
+            if (markAccess)
+            {
+                Mark(MemoryArea.Coils, 0, _memory.Coils.Length, true);
+                Mark(MemoryArea.DiscreteInputs, 0, _memory.DiscreteInputs.Length, true);
+                Mark(MemoryArea.HoldingRegisters, 0, _memory.HoldingRegisters.Length, true);
+                Mark(MemoryArea.InputRegisters, 0, _memory.InputRegisters.Length, true);
+            }
+        }
+    }
+
     public bool[] ReadBits(MemoryArea area, int start, int count, bool markAccess = true)
     {
         var source = area switch
@@ -799,6 +848,12 @@ public sealed class ModbusDataStore
         "iso-8859-1",
         EncoderFallback.ExceptionFallback,
         DecoderFallback.ExceptionFallback);
+
+    private static void CopyArea<T>(T[] source, T[] target)
+    {
+        Array.Clear(target);
+        Array.Copy(source, target, Math.Min(source.Length, target.Length));
+    }
 
     private static void ValidateRange(int size, int start, int count)
     {

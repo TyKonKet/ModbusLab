@@ -37,20 +37,27 @@ public partial class MainWindow
         SettingsEditor.IsEnabled = !runtime.Server.IsRunning;
         SelectedStatusDot.Fill = runtime.Server.IsRunning ? Brushes.LimeGreen : Brushes.Gray;
         StatusEndpointText.Text = runtime.Profile.Endpoint;
-        if (!string.IsNullOrWhiteSpace(runtime.Server.LastError))
+        var statusError = !string.IsNullOrWhiteSpace(runtime.Server.LastError)
+            ? runtime.Server.LastError
+            : !string.IsNullOrWhiteSpace(_viewModel.LastSaveError)
+                ? $"Save failed: {_viewModel.LastSaveError}"
+                : null;
+        if (!string.IsNullOrWhiteSpace(statusError))
         {
-            StatusErrorText.Text = runtime.Server.LastError;
+            StatusErrorText.Text = statusError;
+            StatusErrorText.ToolTip = statusError;
             StatusErrorText.Visibility = Visibility.Visible;
             StatusErrorSeparator.Visibility = Visibility.Visible;
         }
         else
         {
             StatusErrorText.Text = "";
+            StatusErrorText.ToolTip = null;
             StatusErrorText.Visibility = Visibility.Collapsed;
             StatusErrorSeparator.Visibility = Visibility.Collapsed;
         }
 
-        if (_viewModel.LastSavedAt.HasValue)
+        if (_viewModel.LastSavedAt.HasValue && string.IsNullOrWhiteSpace(_viewModel.LastSaveError))
         {
             StatusSavedText.Text = $"saved {_viewModel.LastSavedAt.Value:HH:mm:ss}";
             StatusSavedText.Visibility = Visibility.Visible;

@@ -17,14 +17,17 @@ ModbusLab gives you a controllable Modbus TCP server workspace when the real dev
 - Analyze connected clients, request blocks, logs, raw bytes, rates, and latency.
 - Import and export complete server profiles as dedicated JSON files.
 - Expose the running workspace to local LLM agents through the optional loopback MCP server.
-- Persist server configuration, memory, UI layout, grid layout, and app settings.
+- Persist server configuration, memory, UI layout, grid layout, and app settings with versioned, atomic project saves and guided recovery.
+- Validate server settings, Watches, simulations, faults, and reactions through the same domain rules in the UI and MCP.
 
 ## Get Started
 
 Official builds may be published through TyKonLab release channels. You can also build ModbusLab from source:
 
 ```powershell
-dotnet build .\ModbusLab.slnx
+dotnet restore .\ModbusLab.slnx
+dotnet build .\ModbusLab.slnx -c Release /warnaserror
+dotnet test .\ModbusLab.slnx -c Release --no-build --no-restore
 ```
 
 Run the app, start the default server on a test port such as `1502`, and point your Modbus TCP client to `127.0.0.1:1502`.
@@ -57,13 +60,15 @@ The GitHub Pages site is built with MkDocs and the built-in `mkdocs` theme.
 Requirements:
 
 - Windows 10 or Windows 11.
-- .NET SDK 11.0 preview or newer compatible SDK.
+- The .NET SDK selected by [`global.json`](global.json), currently `11.0.100-preview.5.26302.115` with prerelease and latest-patch roll-forward enabled.
 - An editor is optional when building from the command line.
 
 The app targets `net11.0-windows`.
 
 ```powershell
-dotnet build .\ModbusLab.slnx
+dotnet restore .\ModbusLab.slnx
+dotnet build .\ModbusLab.slnx -c Release /warnaserror
+dotnet test .\ModbusLab.slnx -c Release --no-build --no-restore
 ```
 
 Build outputs are written under `artifacts/bin` and `artifacts/obj`.
@@ -92,7 +97,7 @@ artifacts/publish/ModbusLab/win-x86/ModbusLab_x86.exe
 
 ## Release Preparation
 
-Use the release preparation script to update version metadata, rebuild, refresh documentation screenshots, validate the MkDocs site, and publish Windows artifacts:
+Use the release preparation script to update version metadata, build with warnings as errors, run all tests, refresh documentation screenshots, validate the MkDocs site, and publish Windows artifacts:
 
 ```powershell
 .\scripts\prepare-release.ps1 -Version 1.1.0
@@ -101,7 +106,8 @@ Use the release preparation script to update version metadata, rebuild, refresh 
 Equivalent manual checks:
 
 ```powershell
-dotnet build .\ModbusLab.slnx -c Release
+dotnet build .\ModbusLab.slnx -c Release /warnaserror
+dotnet test .\ModbusLab.slnx -c Release --no-build --no-restore
 .\scripts\update-screenshots.ps1
 .\scripts\build-docs.ps1
 .\scripts\publish-windows.ps1 -Configuration Release -NoRestore

@@ -69,7 +69,7 @@ public sealed class ModbusLabMcpTools(IModbusLabMcpFacade facade)
         [Description("When true, validates the operation without changing state.")] bool dryRun,
         CancellationToken cancellationToken) => facade.UpdateServerSettingsAsync(server, settingsJson, dryRun, cancellationToken);
 
-    [McpServerTool(Name = "modbuslab_update_mcp_settings", Title = "Update MCP settings", Destructive = false), Description("Updates MCP settings from a JSON payload. Supported fields: Enabled, Port, AccessToken, RegenerateToken, RequireToken, AllowMutations. restartHost=true applies host changes after returning the response and may disconnect this MCP client.")]
+    [McpServerTool(Name = "modbuslab_update_mcp_settings", Title = "Update MCP settings", Destructive = true), Description("Updates MCP settings from a JSON payload. Supported fields: Enabled, Port, AccessToken, RegenerateToken, RequireToken, AllowMutations. A remote client cannot enable mutations while they are disabled; use the local UI to grant that permission. restartHost=true applies host changes after returning the response and may disconnect this MCP client.")]
     public Task<string> UpdateMcpSettings(
         [Description("MCP settings update JSON payload. Omitted fields keep current values.")] string settingsJson,
         [Description("When true, restarts the MCP host after returning the response. This may disconnect the current client.")] bool restartHost,

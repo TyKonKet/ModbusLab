@@ -1,6 +1,7 @@
 using ModbusLab.Models;
 using ModbusLab.Services;
 using ModbusLab.ViewModels;
+using ModbusLab.Validation;
 using Microsoft.Win32;
 using System.ComponentModel;
 using System.Globalization;
@@ -60,6 +61,16 @@ public partial class MainWindow
     {
         var options = AppRuntimeOptions.Current;
         WpfThemeService.Apply(options.ResolveTheme(_viewModel.Project.EffectiveThemeMode), this);
+
+        if (!await ConfirmProjectRecoveryAsync())
+        {
+            Close();
+            return;
+        }
+
+        _runtimeServicesStarted = true;
+        _saveTimer.Start();
+        await RestartMcpHostAsync();
         var updateCheckTask = BeginUpdateCheckOnStartup();
 
         if (options.StartSelectedServer && SelectedRuntime is { } selectedRuntime)
@@ -70,7 +81,6 @@ public partial class MainWindow
                 await ModernDialog.ErrorAsync(this, "Start failed", error);
             }
 
-            ApplyRequestedSimulationState(selectedRuntime);
             RefreshInstanceList();
             RefreshLiveViews();
             if (options.SelectDemoRow)
@@ -105,7 +115,6 @@ public partial class MainWindow
                             await ModernDialog.ErrorAsync(this, "Start failed", error);
                         }
 
-                        ApplyRequestedSimulationState(runtime);
                     }
 
                     RefreshInstanceList();
@@ -117,20 +126,97 @@ public partial class MainWindow
         await CompleteUpdateCheckOnStartupAsync(updateCheckTask);
     }
 
+    private async Task<bool> ConfirmProjectRecoveryAsync()
+    {
+        if (_projectLoadResult.RecoveryState == ProjectRecoveryState.RecoveredFromBackup)
+        {
+            var confirmed = await ModernDialog.ConfirmAsync(
+                this,
+                "Project recovered from backup",
+                "The active project was corrupt. ModbusLab loaded the newest valid backup and preserved the corrupt file.\r\n\r\n" +
+                $"Backup: {_projectLoadResult.BackupPath}\r\n" +
+                $"Preserved file: {_projectLoadResult.CorruptFilePath}\r\n\r\n" +
+                "Repair the active project with the recovered data?",
+                "Repair project",
+                "Exit");
+            if (!confirmed)
+            {
+                return false;
+            }
+
+            return await SaveRecoveredProjectAsync();
+        }
+
+        if (_projectLoadResult.RecoveryState == ProjectRecoveryState.NeedsNewProjectConfirmation)
+        {
+            var confirmed = await ModernDialog.ConfirmAsync(
+                this,
+                "No valid project backup",
+                "The active project was corrupt and no valid backup could be loaded. The corrupt file was preserved.\r\n\r\n" +
+                $"Preserved file: {_projectLoadResult.CorruptFilePath}\r\n\r\n" +
+                "Create and save a new default project?",
+                "Create new project",
+                "Exit");
+            if (!confirmed)
+            {
+                return false;
+            }
+
+            return await SaveRecoveredProjectAsync();
+        }
+
+        _allowProjectSaveOnClose = true;
+        return true;
+    }
+
+    private async Task<bool> SaveRecoveredProjectAsync()
+    {
+        var saveResult = _viewModel.SaveNow(createBackup: false);
+        if (!saveResult.Success || saveResult.Suppressed)
+        {
+            await ModernDialog.ErrorAsync(
+                this,
+                "Recovery could not be completed",
+                "The active project was not replaced.\r\n\r\n" +
+                (saveResult.Suppressed ? "Saving is disabled for this run." : saveResult.ErrorMessage));
+            return false;
+        }
+
+        _allowProjectSaveOnClose = true;
+        return true;
+    }
+
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
+        _saveTimer.Stop();
+        _uiTimer.Stop();
         CancelUpdateCheck();
-        SaveUiState();
+        if (_allowProjectSaveOnClose)
+        {
+            SaveUiState(save: false);
+        }
+
         WpfThemeService.Unwatch(this);
-        _mcpHost.StopForShutdown();
+        if (_runtimeServicesStarted)
+        {
+            _mcpHost.StopForShutdown();
+        }
+
         foreach (var runtime in _viewModel.Runtimes.Values)
         {
-            runtime.Profile.WasRunningOnShutdown = runtime.Server.IsRunning;
+            if (_allowProjectSaveOnClose)
+            {
+                runtime.Profile.WasRunningOnShutdown = runtime.Server.IsRunning;
+            }
+
             runtime.Server.Stop();
             runtime.Simulator.Stop();
         }
 
-        _viewModel.SaveNow();
+        if (_allowProjectSaveOnClose)
+        {
+            _viewModel.SaveNow();
+        }
     }
 
     private void RefreshInstanceList()
@@ -199,23 +285,64 @@ public partial class MainWindow
         try
         {
             var profile = runtime.Profile;
-            profile.Name = string.IsNullOrWhiteSpace(NameText.Text) ? "Server" : NameText.Text.Trim();
-            profile.BindAddress = string.IsNullOrWhiteSpace(BindText.Text) ? "0.0.0.0" : BindText.Text.Trim();
-            profile.Port = ReadNumberBoxValue(PortNumber, 1, 65535, "Port");
-            profile.UnitId = string.IsNullOrWhiteSpace(UnitIdText.Text) ? null : ParseInt(UnitIdText.Text, 0, 255, "Unit ID");
-            profile.ByteOrder = Enum.Parse<ByteOrderMode>(ByteOrderCombo.SelectedItem?.ToString() ?? ByteOrderMode.BigEndian.ToString());
-            profile.WordOrder = Enum.Parse<WordOrderMode>(WordOrderCombo.SelectedItem?.ToString() ?? WordOrderMode.HighWordFirst.ToString());
-            profile.WriteMode = Enum.Parse<ModbusWriteMode>(WriteModeCombo.SelectedItem?.ToString() ?? ModbusWriteMode.Normal.ToString());
-            profile.StartupMemoryMode = Enum.Parse<StartupMemoryMode>(StartupMemoryCombo.SelectedItem?.ToString() ?? StartupMemoryMode.KeepLastState.ToString());
-            profile.ResponseDelayMs = ReadNumberBoxValue(DelayNumber, 0, 60_000, "Global delay ms");
-            profile.MaxRequestsPerSecond = ReadNumberBoxValue(MaxRpsNumber, 0, 100_000, "Max RPS");
+            var candidate = new ServerProfile
+            {
+                Name = string.IsNullOrWhiteSpace(NameText.Text) ? "Server" : NameText.Text.Trim(),
+                BindAddress = string.IsNullOrWhiteSpace(BindText.Text) ? "0.0.0.0" : BindText.Text.Trim(),
+                Port = ReadNumberBoxValue(PortNumber, 1, 65535, "Port"),
+                UnitId = string.IsNullOrWhiteSpace(UnitIdText.Text) ? null : ParseInt(UnitIdText.Text, 0, 255, "Unit ID"),
+                ByteOrder = Enum.Parse<ByteOrderMode>(ByteOrderCombo.SelectedItem?.ToString() ?? ByteOrderMode.BigEndian.ToString()),
+                WordOrder = Enum.Parse<WordOrderMode>(WordOrderCombo.SelectedItem?.ToString() ?? WordOrderMode.HighWordFirst.ToString()),
+                WriteMode = Enum.Parse<ModbusWriteMode>(WriteModeCombo.SelectedItem?.ToString() ?? ModbusWriteMode.Normal.ToString()),
+                ReactionTriggerScope = profile.ReactionTriggerScope,
+                StartupMemoryMode = Enum.Parse<StartupMemoryMode>(StartupMemoryCombo.SelectedItem?.ToString() ?? StartupMemoryMode.KeepLastState.ToString()),
+                StartupSnapshot = profile.StartupSnapshot,
+                ResponseDelayMs = ReadNumberBoxValue(DelayNumber, 0, 60_000, "Global delay ms"),
+                MaxRequestsPerSecond = ReadNumberBoxValue(MaxRpsNumber, 0, 100_000, "Max RPS"),
+                LogCapacity = profile.LogCapacity,
+                AddressBase = profile.AddressBase,
+                ShowClassicAddresses = profile.ShowClassicAddresses
+            };
+            var validation = DomainValidator.ValidateServerSettings(candidate);
+            if (!validation.IsValid)
+            {
+                var issue = validation.Issues[0];
+                Control focusTarget = issue.Field switch
+                {
+                    nameof(ServerProfile.Name) => NameText,
+                    nameof(ServerProfile.BindAddress) => BindText,
+                    nameof(ServerProfile.Port) => PortNumber,
+                    nameof(ServerProfile.UnitId) => UnitIdText,
+                    nameof(ServerProfile.ByteOrder) => ByteOrderCombo,
+                    nameof(ServerProfile.WordOrder) => WordOrderCombo,
+                    nameof(ServerProfile.WriteMode) => WriteModeCombo,
+                    nameof(ServerProfile.StartupMemoryMode) or nameof(ServerProfile.StartupSnapshot) => StartupMemoryCombo,
+                    nameof(ServerProfile.ResponseDelayMs) => DelayNumber,
+                    nameof(ServerProfile.MaxRequestsPerSecond) => MaxRpsNumber,
+                    _ => NameText
+                };
+                await ModernDialog.WarningAsync(this, "Invalid settings", issue.Message);
+                focusTarget.Focus();
+                return;
+            }
+
+            profile.Name = candidate.Name;
+            profile.BindAddress = candidate.BindAddress;
+            profile.Port = candidate.Port;
+            profile.UnitId = candidate.UnitId;
+            profile.ByteOrder = candidate.ByteOrder;
+            profile.WordOrder = candidate.WordOrder;
+            profile.WriteMode = candidate.WriteMode;
+            profile.StartupMemoryMode = candidate.StartupMemoryMode;
+            profile.ResponseDelayMs = candidate.ResponseDelayMs;
+            profile.MaxRequestsPerSecond = candidate.MaxRequestsPerSecond;
 
             RefreshInstanceList();
             _viewModel.SaveNow();
             await Dispatcher.InvokeAsync(LoadSelectedSettings);
             UpdateSettingsPendingBadge();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is InvalidOperationException or FormatException or OverflowException or ArgumentException)
         {
             await ModernDialog.WarningAsync(this, "Invalid settings", ex.Message);
         }
@@ -253,7 +380,6 @@ public partial class MainWindow
 
             RefreshInstanceList();
             RefreshLiveViews();
-            ApplyRequestedSimulationState(runtime);
         }
     }
 
@@ -275,11 +401,6 @@ public partial class MainWindow
             await ModernDialog.ErrorAsync(this, "Start failed", error);
         }
 
-        foreach (var runtime in _viewModel.Runtimes.Values)
-        {
-            ApplyRequestedSimulationState(runtime);
-        }
-
         RefreshInstanceList();
         RefreshLiveViews();
     }
@@ -298,15 +419,22 @@ public partial class MainWindow
         SelectPage("Settings");
     }
 
-    private void CloneServer_Click(object sender, RoutedEventArgs e)
+    private async void CloneServer_Click(object sender, RoutedEventArgs e)
     {
-        var clone = _viewModel.CloneSelectedServer();
-        if (clone is null)
+        try
         {
-            return;
-        }
+            var clone = _viewModel.CloneSelectedServer();
+            if (clone is null)
+            {
+                return;
+            }
 
-        InstancesList.SelectedItem = _viewModel.Instances.FirstOrDefault(x => x.Runtime.Profile.Id == clone.Profile.Id);
+            InstancesList.SelectedItem = _viewModel.Instances.FirstOrDefault(x => x.Runtime.Profile.Id == clone.Profile.Id);
+        }
+        catch (DomainValidationException ex)
+        {
+            await ModernDialog.WarningAsync(this, "Cannot clone server", ex.Message);
+        }
     }
 
     private async void ExportServer_Click(object sender, RoutedEventArgs e)
@@ -363,7 +491,7 @@ public partial class MainWindow
             InstancesList.SelectedItem = _viewModel.Instances.FirstOrDefault(x => x.Runtime.Profile.Id == runtime.Profile.Id);
             SelectPage("Settings");
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or InvalidDataException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or InvalidDataException or DomainValidationException)
         {
             await ModernDialog.ErrorAsync(this, "Import failed", ex.Message);
         }

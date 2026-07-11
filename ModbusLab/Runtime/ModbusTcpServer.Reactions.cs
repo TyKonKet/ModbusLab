@@ -189,7 +189,26 @@ public sealed partial class ModbusTcpServer
         {
             if (FindWatch(rule.TargetWatchName) is { } watch && IsNumericWatch(watch))
             {
-                WriteWatchValue(watch, (TryReadRawWatchValue(watch) + 1).ToString(CultureInfo.InvariantCulture));
+                var current = ReadWatchValue(watch);
+                var step = GetReactionIncrementStep(rule.Value);
+                if (watch.DataType is WatchDataTypes.Float32 or WatchDataTypes.Double)
+                {
+                    if (!TryParseFlexibleDouble(current, out var currentValue))
+                    {
+                        throw new FormatException($"Watch '{watch.Name}' does not contain a numeric value.");
+                    }
+
+                    WriteWatchValue(watch, (currentValue + step).ToString("G17", CultureInfo.InvariantCulture));
+                }
+                else
+                {
+                    if (!TryParseFlexibleDecimal(current, out var currentValue))
+                    {
+                        throw new FormatException($"Watch '{watch.Name}' does not contain an integral value.");
+                    }
+
+                    WriteWatchValue(watch, (currentValue + (decimal)step).ToString(CultureInfo.InvariantCulture));
+                }
             }
 
             return;
@@ -201,7 +220,8 @@ public sealed partial class ModbusTcpServer
         }
 
         var value = _store.ReadRegisters(rule.TargetArea, rule.TargetAddress, 1, markAccess: false)[0];
-        WriteReactionValue(rule.TargetArea, rule.TargetAddress, unchecked((ushort)(value + 1)));
+        var rawStep = (ushort)Math.Clamp(Math.Round(GetReactionIncrementStep(rule.Value)), ushort.MinValue, ushort.MaxValue);
+        WriteReactionValue(rule.TargetArea, rule.TargetAddress, unchecked((ushort)(value + rawStep)));
     }
 
     private void WriteReactionValue(MemoryArea area, int address, ushort value)
@@ -320,6 +340,17 @@ public sealed partial class ModbusTcpServer
                double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out result);
     }
 
+    private static bool TryParseFlexibleDecimal(string value, out decimal result)
+    {
+        return decimal.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out result) ||
+               decimal.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out result);
+    }
+
+    private static double GetReactionIncrementStep(string value)
+    {
+        return TryParseFlexibleDouble(value, out var step) && step > 0 ? step : 1d;
+    }
+
     private static bool NearlyEqual(double left, double right)
     {
         return Math.Abs(left - right) < 0.000001d;
@@ -327,7 +358,7 @@ public sealed partial class ModbusTcpServer
 
     private static ushort ParseReactionValue(string value)
     {
-        if (TryParseBoolLike(value, out var bit))
+        if (bool.TryParse(value, out var bit))
         {
             return bit ? (ushort)1 : (ushort)0;
         }
