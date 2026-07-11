@@ -6,8 +6,24 @@ using System.Windows.Threading;
 
 namespace ModbusLab.Tests;
 
+[Collection(ModbusTcpCollection.Name)]
 public sealed class McpValidationTests
 {
+    [Fact]
+    public void McpDefaultsAreDisabledTokenProtectedAndReadOnly()
+    {
+        var defaults = new McpSettings();
+        var missingProperties = JsonSerializer.Deserialize<McpSettings>("{}", ProjectStore.JsonOptions);
+
+        Assert.False(defaults.Enabled);
+        Assert.True(defaults.RequireToken);
+        Assert.False(defaults.AllowMutations);
+        Assert.NotNull(missingProperties);
+        Assert.False(missingProperties.Enabled);
+        Assert.True(missingProperties.RequireToken);
+        Assert.False(missingProperties.AllowMutations);
+    }
+
     [Fact]
     public async Task DedicatedValidationReturnsStructuredErrorsWhileDryRunMutationFails()
     {
@@ -38,6 +54,47 @@ public sealed class McpValidationTests
             Assert.False(mutation.RootElement.GetProperty("ok").GetBoolean());
             Assert.True(mutation.RootElement.GetProperty("dryRun").GetBoolean());
         });
+    }
+
+    [Fact]
+    public async Task ReadOnlyMcpAllowsReadsAndDryRunsButCannotElevateItself()
+    {
+        ProjectStore.SuppressSave = true;
+        try
+        {
+            await RunWithDispatcherAsync(async dispatcher =>
+            {
+                var profile = ServerProfile.CreateDefault("Server", "127.0.0.1", 1502);
+                var project = new ProjectModel { Servers = [profile] };
+                var viewModel = new MainWindowViewModel(project);
+                viewModel.InitializeRuntimes();
+                viewModel.SelectedRuntime = viewModel.Runtimes[profile.Id];
+                var facade = new ModbusLabMcpFacade(viewModel, dispatcher);
+
+                using var read = JsonDocument.Parse(await facade.GetProjectSummaryAsync(CancellationToken.None));
+                Assert.True(read.RootElement.GetProperty("ok").GetBoolean());
+
+                using var dryRun = JsonDocument.Parse(await facade.CreateServerAsync(
+                    "Dry-run server", "127.0.0.1", 1503, dryRun: true, CancellationToken.None));
+                Assert.True(dryRun.RootElement.GetProperty("ok").GetBoolean());
+                Assert.Single(project.Servers);
+
+                using var elevation = JsonDocument.Parse(await facade.UpdateMcpSettingsAsync(
+                    "{ \"AllowMutations\": true }", restartHost: false, dryRun: false, CancellationToken.None));
+                Assert.False(elevation.RootElement.GetProperty("ok").GetBoolean());
+                Assert.False(project.Mcp.AllowMutations);
+
+                project.Mcp.AllowMutations = true; // Models an explicit grant from the local UI.
+                using var disable = JsonDocument.Parse(await facade.UpdateMcpSettingsAsync(
+                    "{ \"AllowMutations\": false }", restartHost: false, dryRun: false, CancellationToken.None));
+                Assert.True(disable.RootElement.GetProperty("ok").GetBoolean());
+                Assert.False(project.Mcp.AllowMutations);
+            });
+        }
+        finally
+        {
+            ProjectStore.SuppressSave = false;
+        }
     }
 
     private static async Task RunWithDispatcherAsync(Func<Dispatcher, Task> action)
