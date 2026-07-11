@@ -2,6 +2,13 @@
 
 This page summarizes user-facing changes by release. It focuses on features, workflow improvements, compatibility notes, and fixes that matter when upgrading or evaluating a new build.
 
+## Unreleased
+
+### Added
+
+- Optional automatic update checks against the latest stable GitHub release when ModbusLab starts.
+- Update notification actions to open the release page, skip one version, or disable future checks.
+
 ## 1.1.0
 
 ### Added

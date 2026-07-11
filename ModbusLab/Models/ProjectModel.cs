@@ -8,6 +8,8 @@ public sealed class ProjectModel
     public int AddressBase { get; set; }
     public bool ShowClassicAddresses { get; set; }
     public bool UseLastRecordValuesForNewRows { get; set; } = true;
+    public bool AutomaticallyCheckForUpdates { get; set; } = true;
+    public string? SkippedUpdateVersion { get; set; }
     public McpSettings Mcp { get; set; } = new();
     public UiState UiState { get; set; } = new();
 

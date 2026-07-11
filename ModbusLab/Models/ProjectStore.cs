@@ -74,6 +74,9 @@ public static class ProjectStore
 
     public static void NormalizeProject(ProjectModel model)
     {
+        model.SkippedUpdateVersion = string.IsNullOrWhiteSpace(model.SkippedUpdateVersion)
+            ? null
+            : model.SkippedUpdateVersion.Trim();
         model.Mcp ??= new McpSettings();
         model.Mcp.Port = Math.Clamp(model.Mcp.Port, 1024, 65535);
         if (string.IsNullOrWhiteSpace(model.Mcp.AccessToken))

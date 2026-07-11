@@ -60,6 +60,7 @@ public partial class MainWindow
     {
         var options = AppRuntimeOptions.Current;
         WpfThemeService.Apply(options.ResolveTheme(_viewModel.Project.EffectiveThemeMode), this);
+        var updateCheckTask = BeginUpdateCheckOnStartup();
 
         if (options.StartSelectedServer && SelectedRuntime is { } selectedRuntime)
         {
@@ -78,47 +79,47 @@ public partial class MainWindow
             }
         }
 
-        if (options.SkipRestoreRunning)
+        if (!options.SkipRestoreRunning)
         {
-            return;
-        }
-
-        var candidates = _viewModel.Runtimes.Values.Where(x => x.Profile.WasRunningOnShutdown).ToList();
-        if (candidates.Count == 0)
-        {
-            return;
-        }
-
-        var text = "Start the server instances that were running when ModbusLab was closed?\r\n\r\n" +
-                   string.Join("\r\n", candidates.Select(x => $"{x.Profile.Name}  {x.Profile.Endpoint}"));
-        if (!await ModernDialog.ConfirmAsync(this, "Restore running servers", text, "Start servers", "Skip"))
-        {
-            foreach (var runtime in candidates)
+            var candidates = _viewModel.Runtimes.Values.Where(x => x.Profile.WasRunningOnShutdown).ToList();
+            if (candidates.Count > 0)
             {
-                runtime.Profile.WasRunningOnShutdown = false;
-            }
+                var text = "Start the server instances that were running when ModbusLab was closed?\r\n\r\n" +
+                           string.Join("\r\n", candidates.Select(x => $"{x.Profile.Name}  {x.Profile.Endpoint}"));
+                if (!await ModernDialog.ConfirmAsync(this, "Restore running servers", text, "Start servers", "Skip"))
+                {
+                    foreach (var runtime in candidates)
+                    {
+                        runtime.Profile.WasRunningOnShutdown = false;
+                    }
 
-            _viewModel.SaveNow();
-            return;
+                    _viewModel.SaveNow();
+                }
+                else
+                {
+                    foreach (var runtime in candidates)
+                    {
+                        var error = await _viewModel.StartRuntimeAsync(runtime);
+                        if (!string.IsNullOrWhiteSpace(error))
+                        {
+                            await ModernDialog.ErrorAsync(this, "Start failed", error);
+                        }
+
+                        ApplyRequestedSimulationState(runtime);
+                    }
+
+                    RefreshInstanceList();
+                    RefreshLiveViews();
+                }
+            }
         }
 
-        foreach (var runtime in candidates)
-        {
-            var error = await _viewModel.StartRuntimeAsync(runtime);
-            if (!string.IsNullOrWhiteSpace(error))
-            {
-                await ModernDialog.ErrorAsync(this, "Start failed", error);
-            }
-
-            ApplyRequestedSimulationState(runtime);
-        }
-
-        RefreshInstanceList();
-        RefreshLiveViews();
+        await CompleteUpdateCheckOnStartupAsync(updateCheckTask);
     }
 
     private void Window_Closing(object? sender, CancelEventArgs e)
     {
+        CancelUpdateCheck();
         SaveUiState();
         WpfThemeService.Unwatch(this);
         _mcpHost.StopForShutdown();

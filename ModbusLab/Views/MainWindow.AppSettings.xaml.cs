@@ -18,6 +18,7 @@ public partial class MainWindow
             project.AddressBase,
             project.ShowClassicAddresses,
             project.UseLastRecordValuesForNewRows,
+            project.AutomaticallyCheckForUpdates,
             project.Mcp,
             _mcpHost.IsRunning,
             _mcpHost.LastError,
@@ -36,6 +37,7 @@ public partial class MainWindow
         project.AddressBase = dialog.AddressBase;
         project.ShowClassicAddresses = dialog.ShowClassicAddresses;
         project.UseLastRecordValuesForNewRows = dialog.UseLastRecordValuesForNewRows;
+        project.AutomaticallyCheckForUpdates = dialog.AutomaticallyCheckForUpdates;
         project.Mcp = dialog.McpSettings;
         _viewModel.ApplyGlobalAddressDisplaySettings();
         WpfThemeService.Apply(dialog.SelectedThemeMode, this);

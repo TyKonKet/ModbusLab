@@ -143,6 +143,25 @@
                             </Grid>
                         </StackPanel>
                     </Border>
+
+                    <Border Style="{StaticResource SettingsCardStyle}"
+                            Margin="0,12,0,0">
+                        <StackPanel>
+                            <ui:TextBlock Text="Updates" Style="{StaticResource EditorSectionTitleStyle}" />
+                            <ui:TextBlock Text="Automatically check GitHub Releases when ModbusLab starts." Style="{StaticResource EditorSectionHintStyle}" />
+
+                            <Grid Style="{StaticResource EditorFieldRowStyle}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="140" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <ui:TextBlock Text="Check for updates" Style="{StaticResource EditorFieldLabelStyle}" />
+                                <ui:ToggleSwitch Grid.Column="1"
+                                                 VerticalAlignment="Center"
+                                                 IsChecked="{Binding AutomaticallyCheckForUpdates, Mode=TwoWay}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
 
                 <Border Grid.Column="1"

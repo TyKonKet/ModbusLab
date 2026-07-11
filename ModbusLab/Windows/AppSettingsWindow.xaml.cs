@@ -16,13 +16,22 @@ public partial class AppSettingsWindow
         int addressBase,
         bool showClassicAddresses,
         bool useLastRecordValuesForNewRows,
+        bool automaticallyCheckForUpdates,
         McpSettings mcpSettings,
         bool mcpRunning,
         string? mcpLastError,
         Action restoreGridLayouts,
         Action restoreWindowLayout)
     {
-        _viewModel = new AppSettingsViewModel(themeMode, addressBase, showClassicAddresses, useLastRecordValuesForNewRows, mcpSettings, mcpRunning, mcpLastError);
+        _viewModel = new AppSettingsViewModel(
+            themeMode,
+            addressBase,
+            showClassicAddresses,
+            useLastRecordValuesForNewRows,
+            automaticallyCheckForUpdates,
+            mcpSettings,
+            mcpRunning,
+            mcpLastError);
         _restoreGridLayouts = restoreGridLayouts;
         _restoreWindowLayout = restoreWindowLayout;
         DataContext = _viewModel;
@@ -34,6 +43,7 @@ public partial class AppSettingsWindow
     public int AddressBase => Math.Clamp((int)Math.Round(_viewModel.AddressBase ?? 0d, MidpointRounding.AwayFromZero), 0, 1_000_000);
     public bool ShowClassicAddresses => _viewModel.ShowClassicAddresses;
     public bool UseLastRecordValuesForNewRows => _viewModel.UseLastRecordValuesForNewRows;
+    public bool AutomaticallyCheckForUpdates => _viewModel.AutomaticallyCheckForUpdates;
     public McpSettings McpSettings => _viewModel.ToMcpSettings();
 
     private void RestoreGridLayouts_Click(object sender, RoutedEventArgs e)

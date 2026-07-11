@@ -7,6 +7,7 @@ public sealed class AppSettingsViewModel(
     int addressBase,
     bool showClassicAddresses,
     bool useLastRecordValuesForNewRows,
+    bool automaticallyCheckForUpdates,
     McpSettings mcpSettings,
     bool mcpRunning,
     string? mcpLastError) : ObservableObject
@@ -15,6 +16,7 @@ public sealed class AppSettingsViewModel(
     private double? _addressBase = addressBase;
     private bool _showClassicAddresses = showClassicAddresses;
     private bool _useLastRecordValuesForNewRows = useLastRecordValuesForNewRows;
+    private bool _automaticallyCheckForUpdates = automaticallyCheckForUpdates;
     private bool _mcpEnabled = mcpSettings.Enabled;
     private double? _mcpPort = mcpSettings.Port;
     private string _mcpAccessToken = string.IsNullOrWhiteSpace(mcpSettings.AccessToken) ? McpSettings.GenerateAccessToken() : mcpSettings.AccessToken;
@@ -57,6 +59,12 @@ public sealed class AppSettingsViewModel(
     {
         get => _useLastRecordValuesForNewRows;
         set => SetProperty(ref _useLastRecordValuesForNewRows, value);
+    }
+
+    public bool AutomaticallyCheckForUpdates
+    {
+        get => _automaticallyCheckForUpdates;
+        set => SetProperty(ref _automaticallyCheckForUpdates, value);
     }
 
     public bool McpEnabled

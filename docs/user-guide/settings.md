@@ -24,6 +24,7 @@ Application settings control preferences shared by the whole app:
 - address base;
 - classic address display;
 - record creation behavior;
+- automatic update checks;
 - grid layout reset;
 - window layout reset;
 - local MCP server access.
@@ -31,6 +32,14 @@ Application settings control preferences shared by the whole app:
 Use **Color mode** to choose light, dark, or system theme. Use **Address base** and **Classic address** to control how Modbus addresses are displayed across memory, watches, logs, and diagnostics.
 
 When **Use last values** is enabled, new watches, simulation rules, fault rules, and reactions start from the currently selected row, or from the last row when nothing is selected.
+
+## Update Checks
+
+**Automatically check for updates** checks the latest stable ModbusLab release on GitHub when the application starts. The check runs in the background and does not block the workspace. Network failures are ignored, and ModbusLab tries again on the next start.
+
+When a newer version is available, the update notification can open the release page, skip that specific version, or disable automatic checks. Skipping a version does not hide later releases. Disabling checks can be reversed from Application Settings and takes effect on the next application start.
+
+ModbusLab does not download or install updates automatically. The GitHub release page contains the release notes and available downloads.
 
 ## MCP Server Settings
 
