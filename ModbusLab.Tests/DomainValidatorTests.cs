@@ -1,5 +1,6 @@
 using ModbusLab.Models;
 using ModbusLab.Validation;
+using ModbusLab.ViewModels;
 
 namespace ModbusLab.Tests;
 
@@ -15,6 +16,118 @@ public sealed class DomainValidatorTests
 
         Assert.False(result.IsValid);
         Assert.Contains(result.Issues, issue => issue.Field == nameof(WatchItem.Name));
+    }
+
+    [Fact]
+    public void EditingOneLegacyDuplicateRequiresResolvingTheDuplicateName()
+    {
+        var first = new WatchItem { Name = "Duplicate", Address = 1 };
+        var second = new WatchItem { Name = "duplicate", Address = 2 };
+        var candidate = first.Clone();
+        candidate.Address = 3;
+
+        var result = DomainValidator.ValidateWatch(candidate, [first, second], first);
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Issues, issue => issue.Field == nameof(WatchItem.Name));
+        Assert.Equal("Duplicate", first.Name);
+        Assert.Equal("duplicate", second.Name);
+    }
+
+    [Fact]
+    public void NonFiniteWatchAndReactionValuesAreRejected()
+    {
+        var floatWatch = new WatchItem
+        {
+            Name = "Float",
+            Area = MemoryArea.HoldingRegisters,
+            DataType = WatchDataTypes.Float32,
+            Count = 2
+        };
+        var watchValue = DomainValidator.ValidateWatchValue(
+            floatWatch,
+            "NaN",
+            ByteOrderMode.BigEndian,
+            WordOrderMode.HighWordFirst);
+        var reaction = DomainValidator.ValidateReaction(new WriteReactionRule
+        {
+            TriggerArea = MemoryArea.HoldingRegisters,
+            MatchValue = "1",
+            Action = WriteReactionAction.WriteValue,
+            TargetArea = MemoryArea.HoldingRegisters,
+            TargetAddress = 1,
+            Value = "70000"
+        });
+
+        Assert.False(watchValue.IsValid);
+        Assert.False(reaction.IsValid);
+        Assert.Contains(reaction.Issues, issue => issue.Field == nameof(WriteReactionRule.Value));
+    }
+
+    [Fact]
+    public void OrderingOperatorsAreRejectedForStringTriggers()
+    {
+        var watch = new WatchItem
+        {
+            Name = "Text",
+            Area = MemoryArea.HoldingRegisters,
+            DataType = WatchDataTypes.String,
+            Count = 2
+        };
+        var reaction = new WriteReactionRule
+        {
+            TriggerKind = WriteReactionEndpointKind.Watch,
+            TriggerWatchName = watch.Name,
+            MatchOperator = WriteReactionMatchOperator.GreaterThan,
+            MatchValue = "abc",
+            Action = WriteReactionAction.ResetTrigger
+        };
+
+        var result = DomainValidator.ValidateReaction(reaction, [watch]);
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Issues, issue => issue.Field == nameof(WriteReactionRule.MatchOperator));
+    }
+
+    [Fact]
+    public void InvalidLegacyWatchFieldsAreReportedWithoutChangingTheSource()
+    {
+        var watch = new WatchItem
+        {
+            Name = "",
+            Area = MemoryArea.Coils,
+            DataType = WatchDataTypes.UInt32,
+            Count = 4,
+            StringFormat = "unsupported"
+        };
+
+        var result = DomainValidator.ValidateWatch(watch);
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Issues, issue => issue.Field == nameof(WatchItem.Name));
+        Assert.Contains(result.Issues, issue => issue.Field == nameof(WatchItem.DataType));
+        Assert.Contains(result.Issues, issue => issue.Field == nameof(WatchItem.Count));
+        Assert.Equal("", watch.Name);
+        Assert.Equal(WatchDataTypes.UInt32, watch.DataType);
+        Assert.Equal(4, watch.Count);
+        Assert.Equal(WatchDataTypes.Bool, result.NormalizedValue.DataType);
+        Assert.Equal(1, result.NormalizedValue.Count);
+    }
+
+    [Fact]
+    public void InvalidImportedServerIsRejectedBeforeItCanBeAdded()
+    {
+        var imported = ServerProfile.CreateDefault("Imported", "127.0.0.1", 1502);
+        imported.WatchItems =
+        [
+            new WatchItem { Name = "Duplicate" },
+            new WatchItem { Name = "duplicate", Address = 1 }
+        ];
+        var viewModel = new MainWindowViewModel(ProjectModel.CreateDefault());
+        viewModel.InitializeRuntimes();
+
+        Assert.Throws<DomainValidationException>(() => viewModel.PrepareImportedServer(imported));
+        Assert.Single(viewModel.Project.Servers);
     }
 
     [Fact]

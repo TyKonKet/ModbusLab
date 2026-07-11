@@ -141,6 +141,7 @@ public partial class ReactionEditorWindow
                 nameof(WriteReactionRule.TriggerWatchName) => TriggerWatchCombo,
                 nameof(WriteReactionRule.TriggerAddress) => TriggerAddressNumber,
                 nameof(WriteReactionRule.MatchValue) => MatchOperatorCombo,
+                nameof(WriteReactionRule.MatchOperator) => MatchOperatorCombo,
                 nameof(WriteReactionRule.TargetWatchName) => TargetWatchCombo,
                 nameof(WriteReactionRule.TargetAddress) => TargetAddressNumber,
                 nameof(WriteReactionRule.Action) => ActionCombo,

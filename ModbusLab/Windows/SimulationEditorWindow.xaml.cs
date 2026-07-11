@@ -123,8 +123,15 @@ public partial class SimulationEditorWindow
                 nameof(SimulationRule.Minimum) => MinimumNumber,
                 nameof(SimulationRule.Maximum) => MaximumNumber,
                 nameof(SimulationRule.Step) => StepNumber,
+                nameof(SimulationRule.BaseValue) => BaseValueNumber,
                 nameof(SimulationRule.NoiseAmplitude) => NoiseAmplitudeNumber,
                 nameof(SimulationRule.DutyCyclePercent) => DutyCycleNumber,
+                nameof(SimulationRule.PulseWidthMs) => PulseWidthNumber,
+                nameof(SimulationRule.InitialDelayMs) => InitialDelayNumber,
+                nameof(SimulationRule.DurationMs) => DurationNumber,
+                nameof(SimulationRule.MaxHits) => MaxHitsNumber,
+                nameof(SimulationRule.PhaseOffsetMs) => PhaseOffsetNumber,
+                nameof(SimulationRule.JitterMs) => JitterNumber,
                 _ => ModeCombo
             };
             domainFocusTarget.Focus();

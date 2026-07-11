@@ -97,6 +97,8 @@ public sealed class MainWindowViewModel(ProjectModel project, IReadOnlyList<Vali
         }
 
         var clone = runtime.Profile.CloneAs($"{runtime.Profile.Name} copy", NextAvailablePort());
+        DomainValidator.ThrowIfInvalid(new ValidationResult<ServerProfile>(clone, DomainValidator.ValidateProject(
+            new ProjectModel { Servers = [clone] })));
         Project.Servers.Add(clone);
         var cloneRuntime = new ServerRuntime(clone);
         Runtimes[clone.Id] = cloneRuntime;
@@ -108,13 +110,7 @@ public sealed class MainWindowViewModel(ProjectModel project, IReadOnlyList<Vali
 
     public ServerRuntime ImportServer(ServerProfile importedProfile)
     {
-        ProjectStore.NormalizeServer(importedProfile);
-
-        var name = NextImportedServerName(importedProfile.Name);
-        var imported = importedProfile.CloneAs(name, NextAvailablePort());
-        imported.Id = Guid.NewGuid();
-        imported.WasRunningOnShutdown = false;
-        ProjectStore.NormalizeServer(imported);
+        var imported = PrepareImportedServer(importedProfile);
 
         Project.Servers.Add(imported);
         var runtime = new ServerRuntime(imported);
@@ -123,6 +119,19 @@ public sealed class MainWindowViewModel(ProjectModel project, IReadOnlyList<Vali
         RefreshInstanceList(imported.Id);
         SaveNow();
         return runtime;
+    }
+
+    public ServerProfile PrepareImportedServer(ServerProfile importedProfile)
+    {
+        ProjectStore.NormalizeServer(importedProfile);
+        var name = NextImportedServerName(importedProfile.Name);
+        var imported = importedProfile.CloneAs(name, NextAvailablePort());
+        imported.Id = Guid.NewGuid();
+        imported.WasRunningOnShutdown = false;
+        ProjectStore.NormalizeServer(imported);
+        DomainValidator.ThrowIfInvalid(new ValidationResult<ServerProfile>(imported, DomainValidator.ValidateProject(
+            new ProjectModel { Servers = [imported] })));
+        return imported;
     }
 
     public ServerRuntime? DeleteSelectedServer()
@@ -682,7 +691,7 @@ public sealed class MainWindowViewModel(ProjectModel project, IReadOnlyList<Vali
     {
         foreach (var item in runtime.Profile.WatchItems)
         {
-            var validation = DomainValidator.ValidateWatch(item, runtime.Profile.WatchItems, item.Name);
+            var validation = DomainValidator.ValidateWatch(item, runtime.Profile.WatchItems, item);
             if (!validation.IsValid)
             {
                 item.DisplayValue = "n/a";
@@ -711,7 +720,7 @@ public sealed class MainWindowViewModel(ProjectModel project, IReadOnlyList<Vali
 
     public void WriteWatchValue(ServerRuntime runtime, WatchItem item, string value)
     {
-        var validation = DomainValidator.ValidateWatch(item, runtime.Profile.WatchItems, item.Name);
+        var validation = DomainValidator.ValidateWatch(item, runtime.Profile.WatchItems, item);
         DomainValidator.ThrowIfInvalid(validation);
         DomainValidator.ThrowIfInvalid(DomainValidator.ValidateWatchValue(validation.NormalizedValue, value, runtime.Profile.ByteOrder, runtime.Profile.WordOrder));
         CopyNormalizedWatch(validation.NormalizedValue, item);

@@ -147,6 +147,21 @@ public sealed class ProjectStoreTests : IDisposable
     }
 
     [Fact]
+    public void RecoveryBlocksWhenTheCorruptOriginalCannotBePreserved()
+    {
+        const string corruptJson = "not-json";
+        File.WriteAllText(_projectPath, corruptJson);
+
+        var result = ProjectStore.Load(() => throw new IOException("preservation denied"));
+
+        Assert.False(result.CanContinue);
+        Assert.Equal(ProjectLoadSource.Blocked, result.Source);
+        Assert.Equal(ProjectRecoveryState.Blocked, result.RecoveryState);
+        Assert.Contains("preservation denied", result.ErrorMessage, StringComparison.Ordinal);
+        Assert.Equal(corruptJson, File.ReadAllText(_projectPath));
+    }
+
+    [Fact]
     public void FutureVersionBlocksStartupWithoutRecoveryOrPreservation()
     {
         const string futureJson = "{ \"FormatVersion\": 999, \"Servers\": [] }";

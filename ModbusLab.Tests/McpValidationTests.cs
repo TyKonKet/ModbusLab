@@ -68,7 +68,8 @@ public sealed class McpValidationTests
                 var project = new ProjectModel { Servers = [profile] };
                 var viewModel = new MainWindowViewModel(project);
                 viewModel.InitializeRuntimes();
-                viewModel.SelectedRuntime = viewModel.Runtimes[profile.Id];
+                var runtime = viewModel.Runtimes[profile.Id];
+                viewModel.SelectedRuntime = runtime;
                 var facade = new ModbusLabMcpFacade(viewModel, dispatcher);
 
                 using var read = JsonDocument.Parse(await facade.GetProjectSummaryAsync(CancellationToken.None));
@@ -79,12 +80,29 @@ public sealed class McpValidationTests
                 Assert.True(dryRun.RootElement.GetProperty("ok").GetBoolean());
                 Assert.Single(project.Servers);
 
+                using var invalidServerSettings = JsonDocument.Parse(await facade.UpdateServerSettingsAsync(
+                    null, "{ \"Port\": 70000 }", dryRun: true, CancellationToken.None));
+                Assert.False(invalidServerSettings.RootElement.GetProperty("ok").GetBoolean());
+                Assert.Equal(1502, profile.Port);
+
+                using var invalidMcpSettings = JsonDocument.Parse(await facade.UpdateMcpSettingsAsync(
+                    "{ \"Port\": 80 }", restartHost: false, dryRun: true, CancellationToken.None));
+                Assert.False(invalidMcpSettings.RootElement.GetProperty("ok").GetBoolean());
+                Assert.Equal(8765, project.Mcp.Port);
+
                 using var elevation = JsonDocument.Parse(await facade.UpdateMcpSettingsAsync(
                     "{ \"AllowMutations\": true }", restartHost: false, dryRun: false, CancellationToken.None));
                 Assert.False(elevation.RootElement.GetProperty("ok").GetBoolean());
                 Assert.False(project.Mcp.AllowMutations);
 
                 project.Mcp.AllowMutations = true; // Models an explicit grant from the local UI.
+                using var armSimulation = JsonDocument.Parse(await facade.SetSimulationAsync(
+                    null, running: true, dryRun: false, CancellationToken.None));
+                Assert.True(armSimulation.RootElement.GetProperty("ok").GetBoolean());
+                Assert.True(runtime.SimulationRequested);
+                Assert.False(runtime.Simulator.IsRunning);
+                viewModel.SetSimulationRequested(runtime, requested: false);
+
                 using var disable = JsonDocument.Parse(await facade.UpdateMcpSettingsAsync(
                     "{ \"AllowMutations\": false }", restartHost: false, dryRun: false, CancellationToken.None));
                 Assert.True(disable.RootElement.GetProperty("ok").GetBoolean());

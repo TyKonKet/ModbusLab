@@ -303,7 +303,28 @@ public partial class MainWindow
                 AddressBase = profile.AddressBase,
                 ShowClassicAddresses = profile.ShowClassicAddresses
             };
-            DomainValidator.ThrowIfInvalid(DomainValidator.ValidateServerSettings(candidate));
+            var validation = DomainValidator.ValidateServerSettings(candidate);
+            if (!validation.IsValid)
+            {
+                var issue = validation.Issues[0];
+                Control focusTarget = issue.Field switch
+                {
+                    nameof(ServerProfile.Name) => NameText,
+                    nameof(ServerProfile.BindAddress) => BindText,
+                    nameof(ServerProfile.Port) => PortNumber,
+                    nameof(ServerProfile.UnitId) => UnitIdText,
+                    nameof(ServerProfile.ByteOrder) => ByteOrderCombo,
+                    nameof(ServerProfile.WordOrder) => WordOrderCombo,
+                    nameof(ServerProfile.WriteMode) => WriteModeCombo,
+                    nameof(ServerProfile.StartupMemoryMode) or nameof(ServerProfile.StartupSnapshot) => StartupMemoryCombo,
+                    nameof(ServerProfile.ResponseDelayMs) => DelayNumber,
+                    nameof(ServerProfile.MaxRequestsPerSecond) => MaxRpsNumber,
+                    _ => NameText
+                };
+                await ModernDialog.WarningAsync(this, "Invalid settings", issue.Message);
+                focusTarget.Focus();
+                return;
+            }
 
             profile.Name = candidate.Name;
             profile.BindAddress = candidate.BindAddress;
@@ -321,7 +342,7 @@ public partial class MainWindow
             await Dispatcher.InvokeAsync(LoadSelectedSettings);
             UpdateSettingsPendingBadge();
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is InvalidOperationException or FormatException or OverflowException or ArgumentException)
         {
             await ModernDialog.WarningAsync(this, "Invalid settings", ex.Message);
         }
@@ -398,15 +419,22 @@ public partial class MainWindow
         SelectPage("Settings");
     }
 
-    private void CloneServer_Click(object sender, RoutedEventArgs e)
+    private async void CloneServer_Click(object sender, RoutedEventArgs e)
     {
-        var clone = _viewModel.CloneSelectedServer();
-        if (clone is null)
+        try
         {
-            return;
-        }
+            var clone = _viewModel.CloneSelectedServer();
+            if (clone is null)
+            {
+                return;
+            }
 
-        InstancesList.SelectedItem = _viewModel.Instances.FirstOrDefault(x => x.Runtime.Profile.Id == clone.Profile.Id);
+            InstancesList.SelectedItem = _viewModel.Instances.FirstOrDefault(x => x.Runtime.Profile.Id == clone.Profile.Id);
+        }
+        catch (DomainValidationException ex)
+        {
+            await ModernDialog.WarningAsync(this, "Cannot clone server", ex.Message);
+        }
     }
 
     private async void ExportServer_Click(object sender, RoutedEventArgs e)
@@ -463,7 +491,7 @@ public partial class MainWindow
             InstancesList.SelectedItem = _viewModel.Instances.FirstOrDefault(x => x.Runtime.Profile.Id == runtime.Profile.Id);
             SelectPage("Settings");
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or InvalidDataException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or InvalidDataException or DomainValidationException)
         {
             await ModernDialog.ErrorAsync(this, "Import failed", ex.Message);
         }

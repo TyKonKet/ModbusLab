@@ -19,6 +19,18 @@ public static class DomainValidator
         SimulationMode.Pulse
     ];
 
+    public static ValidationResult<McpSettings> ValidateMcpSettings(McpSettings settings)
+    {
+        var issues = new List<ValidationIssue>();
+        AddRangeIssue(issues, nameof(settings.Port), settings.Port, 1024, 65_535);
+        if (settings.RequireToken && string.IsNullOrWhiteSpace(settings.AccessToken))
+        {
+            issues.Add(new(nameof(settings.AccessToken), "An access token is required while token protection is enabled."));
+        }
+
+        return new(settings, issues);
+    }
+
     public static ValidationResult<ServerProfile> ValidateServerSettings(ServerProfile profile)
     {
         var issues = new List<ValidationIssue>();
@@ -42,6 +54,11 @@ public static class DomainValidator
         AddRangeIssue(issues, nameof(profile.MaxRequestsPerSecond), profile.MaxRequestsPerSecond, 0, 100_000);
         AddRangeIssue(issues, nameof(profile.LogCapacity), profile.LogCapacity, 100, 500);
         AddRangeIssue(issues, nameof(profile.AddressBase), profile.AddressBase, 0, 1_000_000);
+        ValidateEnum(issues, nameof(profile.ByteOrder), profile.ByteOrder);
+        ValidateEnum(issues, nameof(profile.WordOrder), profile.WordOrder);
+        ValidateEnum(issues, nameof(profile.WriteMode), profile.WriteMode);
+        ValidateEnum(issues, nameof(profile.ReactionTriggerScope), profile.ReactionTriggerScope);
+        ValidateEnum(issues, nameof(profile.StartupMemoryMode), profile.StartupMemoryMode);
         if (profile.StartupMemoryMode == StartupMemoryMode.RestoreSnapshot && profile.StartupSnapshot is null)
         {
             issues.Add(new(nameof(profile.StartupSnapshot), "RestoreSnapshot requires a captured startup snapshot."));
@@ -53,13 +70,36 @@ public static class DomainValidator
     public static ValidationResult<WatchItem> ValidateWatch(
         WatchItem source,
         IEnumerable<WatchItem>? existingWatches = null,
-        string? replacingName = null)
+        WatchItem? replacingWatch = null)
     {
         var watch = source.Clone();
         var issues = new List<ValidationIssue>();
-        watch.Name = string.IsNullOrWhiteSpace(watch.Name) ? "Watch" : watch.Name.Trim();
-        watch.DataType = WatchDataTypes.NormalizeForArea(watch.Area, watch.DataType);
-        watch.StringFormat = WatchStringFormats.Normalize(watch.StringFormat);
+        if (string.IsNullOrWhiteSpace(source.Name))
+        {
+            issues.Add(new(nameof(watch.Name), "Watch name is required."));
+        }
+
+        watch.Name = string.IsNullOrWhiteSpace(source.Name) ? "Watch" : source.Name.Trim();
+        if (!Enum.IsDefined(source.Area))
+        {
+            issues.Add(new(nameof(watch.Area), "Memory area is not supported."));
+        }
+
+        var normalizedDataType = WatchDataTypes.NormalizeForArea(source.Area, source.DataType);
+        if (!string.Equals(source.DataType, normalizedDataType, StringComparison.OrdinalIgnoreCase))
+        {
+            issues.Add(new(nameof(watch.DataType), "Data type is not compatible with the selected memory area."));
+        }
+
+        watch.DataType = normalizedDataType;
+        var normalizedStringFormat = WatchStringFormats.Normalize(source.StringFormat);
+        if (watch.DataType == WatchDataTypes.String &&
+            !string.Equals(source.StringFormat, normalizedStringFormat, StringComparison.OrdinalIgnoreCase))
+        {
+            issues.Add(new(nameof(watch.StringFormat), "String format is not supported."));
+        }
+
+        watch.StringFormat = normalizedStringFormat;
 
         if (watch.Address is < 0 or >= MemorySize)
         {
@@ -79,6 +119,11 @@ public static class DomainValidator
         }
         else
         {
+            if (watch.Count != requiredCount)
+            {
+                issues.Add(new(nameof(watch.Count), $"{watch.DataType} requires a count of {requiredCount}."));
+            }
+
             watch.Count = requiredCount;
         }
 
@@ -90,8 +135,8 @@ public static class DomainValidator
         if (existingWatches is not null)
         {
             var duplicate = existingWatches.Any(existing =>
-                string.Equals(existing.Name, watch.Name, StringComparison.OrdinalIgnoreCase) &&
-                !string.Equals(existing.Name, replacingName, StringComparison.OrdinalIgnoreCase));
+                !ReferenceEquals(existing, replacingWatch) &&
+                string.Equals(existing.Name, watch.Name, StringComparison.OrdinalIgnoreCase));
             if (duplicate)
             {
                 issues.Add(new(nameof(watch.Name), "Watch names must be unique, ignoring case."));
@@ -207,6 +252,12 @@ public static class DomainValidator
             issues,
             out _);
 
+        if (triggerType is WatchDataTypes.Bool or WatchDataTypes.String &&
+            rule.MatchOperator is not WriteReactionMatchOperator.Equals and not WriteReactionMatchOperator.NotEquals)
+        {
+            issues.Add(new(nameof(rule.MatchOperator), "Boolean and string triggers support only Equals and NotEquals."));
+        }
+
         if (string.IsNullOrWhiteSpace(rule.MatchValue))
         {
             if (rule.MatchOperator != WriteReactionMatchOperator.Equals)
@@ -244,7 +295,7 @@ public static class DomainValidator
             issues.Add(new(nameof(rule.Action), "IncrementRegister requires a numeric target."));
         }
 
-        if (rule.Action is WriteReactionAction.WriteValue or WriteReactionAction.IncrementRegister)
+        if (rule.Action == WriteReactionAction.WriteValue)
         {
             if (targetWatch is not null)
             {
@@ -252,7 +303,7 @@ public static class DomainValidator
             }
             else
             {
-                ValidateReactionValue(targetType, rule.Value, nameof(rule.Value), allowString: false, issues);
+                ValidateRawReactionWriteValue(targetType, rule.Value, nameof(rule.Value), issues);
             }
         }
 
@@ -275,6 +326,12 @@ public static class DomainValidator
         var issues = new List<ValidationIssue>();
         var watchValidation = ValidateWatch(watch);
         issues.AddRange(watchValidation.Issues);
+        if (watchValidation.NormalizedValue.DataType is WatchDataTypes.Float32 or WatchDataTypes.Double &&
+            !TryParseFiniteDouble(value, out _))
+        {
+            issues.Add(new("Value", "Value must be finite."));
+        }
+
         if (issues.Count == 0)
         {
             try
@@ -304,6 +361,8 @@ public static class DomainValidator
     public static IReadOnlyList<ValidationIssue> ValidateProject(ProjectModel project)
     {
         var issues = new List<ValidationIssue>();
+        AddPrefixed(issues, "Mcp", ValidateMcpSettings(project.Mcp).Issues);
+
         for (var serverIndex = 0; serverIndex < project.Servers.Count; serverIndex++)
         {
             var server = project.Servers[serverIndex];
@@ -313,7 +372,7 @@ public static class DomainValidator
                 AddPrefixed(
                     issues,
                     $"Servers[{serverIndex}].WatchItems[{watchIndex}]",
-                    ValidateWatch(server.WatchItems[watchIndex], server.WatchItems, server.WatchItems[watchIndex].Name).Issues);
+                    ValidateWatch(server.WatchItems[watchIndex]).Issues);
             }
 
             var duplicateNames = server.WatchItems
@@ -432,10 +491,31 @@ public static class DomainValidator
             return;
         }
 
-        if (!double.TryParse(value, NumberStyles.Float, CultureInfo.CurrentCulture, out _) &&
-            !double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
+        if (!TryParseFiniteDouble(value, out _))
         {
-            issues.Add(new(field, "Value must be numeric."));
+            issues.Add(new(field, "Value must be a finite number."));
+        }
+    }
+
+    private static void ValidateRawReactionWriteValue(
+        string dataType,
+        string value,
+        string field,
+        ICollection<ValidationIssue> issues)
+    {
+        if (dataType == WatchDataTypes.Bool)
+        {
+            if (!TryParseBoolLike(value, out _))
+            {
+                issues.Add(new(field, "Value must be true/false or 1/0."));
+            }
+
+            return;
+        }
+
+        if (!ushort.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out _))
+        {
+            issues.Add(new(field, "Raw register writes require an unsigned 16-bit integer between 0 and 65535."));
         }
     }
 
@@ -527,6 +607,18 @@ public static class DomainValidator
         if (value < minimum || value > maximum)
         {
             issues.Add(new(field, $"Value must be between {minimum} and {maximum}."));
+        }
+    }
+
+    private static void ValidateEnum<TEnum>(
+        ICollection<ValidationIssue> issues,
+        string field,
+        TEnum value)
+        where TEnum : struct, Enum
+    {
+        if (!Enum.IsDefined(value))
+        {
+            issues.Add(new(field, $"{value} is not a supported value."));
         }
     }
 

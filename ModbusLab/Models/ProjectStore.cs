@@ -33,15 +33,17 @@ public static class ProjectStore
         get
         {
             var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ModbusLab");
-            Directory.CreateDirectory(dir);
             return Path.Combine(dir, "ModbusLab.modbuslab.json");
         }
     }
 
     public static string CurrentPath => _configuredPath ?? DefaultPath;
 
-    public static ProjectLoadResult Load()
+    public static ProjectLoadResult Load() => Load(PreserveCorruptProject);
+
+    internal static ProjectLoadResult Load(Func<string> corruptFilePreserver)
     {
+        ArgumentNullException.ThrowIfNull(corruptFilePreserver);
         if (!File.Exists(CurrentPath))
         {
             var defaultModel = ProjectModel.CreateDefault();
@@ -69,7 +71,7 @@ public static class ProjectStore
         }
         catch (Exception ex) when (IsCorruptProjectException(ex))
         {
-            return RecoverCorruptProject(ex);
+            return RecoverCorruptProject(ex, corruptFilePreserver);
         }
         catch (Exception ex)
         {
@@ -86,7 +88,6 @@ public static class ProjectStore
             : model.SkippedUpdateVersion.Trim();
         model.Mcp ??= new McpSettings();
         model.UiState ??= new UiState();
-        model.Mcp.Port = Math.Clamp(model.Mcp.Port, 1024, 65535);
         if (string.IsNullOrWhiteSpace(model.Mcp.AccessToken))
         {
             model.Mcp.AccessToken = McpSettings.GenerateAccessToken();
@@ -168,7 +169,7 @@ public static class ProjectStore
         }
     }
 
-    private static ProjectLoadResult RecoverCorruptProject(Exception activeFileError)
+    private static ProjectLoadResult RecoverCorruptProject(Exception activeFileError, Func<string> corruptFilePreserver)
     {
         LoadedProject? recovered = null;
         string? backupPath = null;
@@ -198,7 +199,7 @@ public static class ProjectStore
         string corruptFilePath;
         try
         {
-            corruptFilePath = PreserveCorruptProject();
+            corruptFilePath = corruptFilePreserver();
         }
         catch (Exception ex)
         {

@@ -101,7 +101,7 @@ public partial class MainWindow
         {
             var candidate = namedItem.Clone();
             candidate.Name = nameTextBox.Text;
-            var validation = DomainValidator.ValidateWatch(candidate, namedRuntime.Profile.WatchItems, namedItem.Name);
+            var validation = DomainValidator.ValidateWatch(candidate, namedRuntime.Profile.WatchItems, namedItem);
             if (!validation.IsValid)
             {
                 e.Cancel = true;
@@ -132,7 +132,7 @@ public partial class MainWindow
                 candidate.Count = number;
             }
 
-            var validation = DomainValidator.ValidateWatch(candidate, numericRuntime.Profile.WatchItems, numericItem.Name);
+            var validation = DomainValidator.ValidateWatch(candidate, numericRuntime.Profile.WatchItems, numericItem);
             if (!validation.IsValid)
             {
                 e.Cancel = true;
@@ -144,13 +144,37 @@ public partial class MainWindow
         QueueWatchValueRefresh(e.Row.Item as WatchItem);
     }
 
-    private void WatchCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void WatchGrid_RowEditEnding(object? sender, DataGridRowEditEndingEventArgs e)
     {
-        if (e.AddedItems.Count == 0 || sender is not FrameworkElement { DataContext: WatchItem item })
+        if (e.EditAction != DataGridEditAction.Commit ||
+            e.Row.Item is not WatchItem item ||
+            SelectedRuntime is not { } runtime)
         {
             return;
         }
 
+        var validation = DomainValidator.ValidateWatch(item, runtime.Profile.WatchItems, item);
+        if (!validation.IsValid)
+        {
+            e.Cancel = true;
+            item.CancelEdit();
+            _ = ModernDialog.WarningAsync(this, "Invalid watch", validation.Issues[0].Message);
+            return;
+        }
+
+        MainWindowViewModel.NormalizeWatchItem(item);
+    }
+
+    private void WatchCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (e.AddedItems.Count == 0 ||
+            sender is not ComboBox { DataContext: WatchItem item } comboBox ||
+            (!comboBox.IsKeyboardFocusWithin && !comboBox.IsDropDownOpen))
+        {
+            return;
+        }
+
+        MainWindowViewModel.NormalizeWatchItem(item);
         QueueWatchValueRefresh(item);
     }
 

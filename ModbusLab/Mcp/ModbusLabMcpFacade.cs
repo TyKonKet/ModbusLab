@@ -194,8 +194,9 @@ public sealed class ModbusLabMcpFacade(MainWindowViewModel viewModel, Dispatcher
         {
             var serverName = NextUniqueServerName(string.IsNullOrWhiteSpace(name) ? $"Server {_viewModel.Project.Servers.Count + 1}" : name.Trim());
             var serverBindAddress = string.IsNullOrWhiteSpace(bindAddress) ? "0.0.0.0" : bindAddress.Trim();
-            var serverPort = port <= 0 ? _viewModel.NextAvailablePort() : Math.Clamp(port, 1, 65535);
+            var serverPort = port == 0 ? _viewModel.NextAvailablePort() : port;
             var profile = ServerProfile.CreateDefault(serverName, serverBindAddress, serverPort);
+            DomainValidator.ThrowIfInvalid(DomainValidator.ValidateServerSettings(profile));
             if (!dryRun)
             {
                 _viewModel.Project.Servers.Add(profile);
@@ -216,6 +217,8 @@ public sealed class ModbusLabMcpFacade(MainWindowViewModel viewModel, Dispatcher
             var source = ResolveRuntime(server);
             var cloneName = NextUniqueServerName(string.IsNullOrWhiteSpace(name) ? $"{source.Profile.Name} copy" : name.Trim());
             var clone = source.Profile.CloneAs(cloneName, _viewModel.NextAvailablePort());
+            DomainValidator.ThrowIfInvalid(new ValidationResult<ServerProfile>(clone, DomainValidator.ValidateProject(
+                new ProjectModel { Servers = [clone] })));
             if (!dryRun)
             {
                 _viewModel.Project.Servers.Add(clone);
@@ -292,13 +295,14 @@ public sealed class ModbusLabMcpFacade(MainWindowViewModel viewModel, Dispatcher
             var next = new McpSettings
             {
                 Enabled = update.Enabled ?? current.Enabled,
-                Port = Math.Clamp(update.Port ?? current.Port, 1024, 65535),
+                Port = update.Port ?? current.Port,
                 AccessToken = update.RegenerateToken == true
                     ? McpSettings.GenerateAccessToken()
                     : string.IsNullOrWhiteSpace(update.AccessToken) ? current.AccessToken : update.AccessToken,
                 RequireToken = update.RequireToken ?? current.RequireToken,
                 AllowMutations = update.AllowMutations ?? current.AllowMutations
             };
+            DomainValidator.ThrowIfInvalid(DomainValidator.ValidateMcpSettings(next));
 
             if (!dryRun)
             {
@@ -467,7 +471,7 @@ public sealed class ModbusLabMcpFacade(MainWindowViewModel viewModel, Dispatcher
         {
             var runtime = ResolveRuntime(server);
             var watch = ResolveWatch(runtime, watchName);
-            var watchValidation = DomainValidator.ValidateWatch(watch, runtime.Profile.WatchItems, watch.Name);
+            var watchValidation = DomainValidator.ValidateWatch(watch, runtime.Profile.WatchItems, watch);
             DomainValidator.ThrowIfInvalid(watchValidation);
             DomainValidator.ThrowIfInvalid(DomainValidator.ValidateWatchValue(
                 watchValidation.NormalizedValue,
@@ -488,7 +492,7 @@ public sealed class ModbusLabMcpFacade(MainWindowViewModel viewModel, Dispatcher
             var runtime = ResolveRuntime(server);
             var watch = Deserialize<WatchItem>(watchJson, "watch");
             var existing = string.IsNullOrWhiteSpace(existingName) ? null : ResolveWatch(runtime, existingName);
-            var validation = DomainValidator.ValidateWatch(watch, runtime.Profile.WatchItems, existing?.Name);
+            var validation = DomainValidator.ValidateWatch(watch, runtime.Profile.WatchItems, existing);
             DomainValidator.ThrowIfInvalid(validation);
             watch = validation.NormalizedValue;
             if (!dryRun)
@@ -653,9 +657,10 @@ public sealed class ModbusLabMcpFacade(MainWindowViewModel viewModel, Dispatcher
         RunMutation("import_server", dryRun, () =>
         {
             var profile = ServerProfileTransfer.Import(path);
+            var preview = _viewModel.PrepareImportedServer(profile);
             if (dryRun)
             {
-                return new { source = Path.GetFullPath(path), importedName = profile.Name, dryRun };
+                return new { source = Path.GetFullPath(path), importedName = preview.Name, dryRun };
             }
 
             var runtime = _viewModel.ImportServer(profile);
@@ -687,7 +692,7 @@ public sealed class ModbusLabMcpFacade(MainWindowViewModel viewModel, Dispatcher
         RunMutation("set_startup_memory_mode", dryRun, () =>
         {
             var runtime = ResolveRuntime(server);
-            if (!Enum.TryParse<StartupMemoryMode>(mode, ignoreCase: true, out var startupMode))
+            if (!Enum.TryParse<StartupMemoryMode>(mode, ignoreCase: true, out var startupMode) || !Enum.IsDefined(startupMode))
             {
                 throw new ArgumentException("mode must be KeepLastState, ClearOnStartup, or RestoreSnapshot.");
             }
@@ -1003,7 +1008,7 @@ public sealed class ModbusLabMcpFacade(MainWindowViewModel viewModel, Dispatcher
     };
 
     private static MemoryArea ParseArea(string area) =>
-        Enum.TryParse<MemoryArea>(area, ignoreCase: true, out var result)
+        Enum.TryParse<MemoryArea>(area, ignoreCase: true, out var result) && Enum.IsDefined(result)
             ? result
             : throw new ArgumentException($"Unknown memory area '{area}'.");
 
@@ -1101,7 +1106,7 @@ public sealed class ModbusLabMcpFacade(MainWindowViewModel viewModel, Dispatcher
     {
         var nextName = string.IsNullOrWhiteSpace(update.Name) ? profile.Name : update.Name.Trim();
         var nextBindAddress = string.IsNullOrWhiteSpace(update.BindAddress) ? profile.BindAddress : update.BindAddress.Trim();
-        var nextPort = Math.Clamp(update.Port ?? profile.Port, 1, 65535);
+        var nextPort = update.Port ?? profile.Port;
         var nextUnitId = update.ClearUnitId == true ? null : update.UnitId ?? profile.UnitId;
         if (nextUnitId is < 0 or > 255)
         {
@@ -1113,10 +1118,10 @@ public sealed class ModbusLabMcpFacade(MainWindowViewModel viewModel, Dispatcher
         var nextWriteMode = ParseEnumOrDefault(update.WriteMode, profile.WriteMode);
         var nextReactionScope = ParseEnumOrDefault(update.ReactionTriggerScope, profile.ReactionTriggerScope);
         var nextStartupMode = ParseEnumOrDefault(update.StartupMemoryMode, profile.StartupMemoryMode);
-        var nextResponseDelay = Math.Clamp(update.ResponseDelayMs ?? profile.ResponseDelayMs, 0, 60_000);
-        var nextMaxRps = Math.Clamp(update.MaxRequestsPerSecond ?? profile.MaxRequestsPerSecond, 0, 100_000);
-        var nextLogCapacity = Math.Clamp(update.LogCapacity ?? profile.LogCapacity, 100, 500);
-        var nextAddressBase = Math.Clamp(update.AddressBase ?? profile.AddressBase, 0, 1_000_000);
+        var nextResponseDelay = update.ResponseDelayMs ?? profile.ResponseDelayMs;
+        var nextMaxRps = update.MaxRequestsPerSecond ?? profile.MaxRequestsPerSecond;
+        var nextLogCapacity = update.LogCapacity ?? profile.LogCapacity;
+        var nextAddressBase = update.AddressBase ?? profile.AddressBase;
         var nextShowClassic = update.ShowClassicAddresses ?? profile.ShowClassicAddresses;
 
         var candidate = new ServerProfile

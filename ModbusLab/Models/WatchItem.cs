@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 
 namespace ModbusLab.Models;
-public sealed class WatchItem : INotifyPropertyChanged
+public sealed class WatchItem : INotifyPropertyChanged, IEditableObject
 {
     private bool _enabled = true;
     private string _name = "Watch";
@@ -13,6 +13,7 @@ public sealed class WatchItem : INotifyPropertyChanged
     private int _count = 1;
     private string _stringFormat = WatchStringFormats.AsciiTwoCharsPerRegister;
     private string _displayValue = "";
+    private WatchItem? _editBackup;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -25,7 +26,7 @@ public sealed class WatchItem : INotifyPropertyChanged
     public string Name
     {
         get => _name;
-        set => SetField(ref _name, string.IsNullOrWhiteSpace(value) ? "Watch" : value);
+        set => SetField(ref _name, value ?? "");
     }
 
     public MemoryArea Area
@@ -38,7 +39,6 @@ public sealed class WatchItem : INotifyPropertyChanged
                 return;
             }
 
-            DataType = WatchDataTypes.NormalizeForArea(_area, _dataType);
             OnPropertyChanged(nameof(AvailableDataTypes));
         }
     }
@@ -54,12 +54,11 @@ public sealed class WatchItem : INotifyPropertyChanged
         get => _dataType;
         set
         {
-            if (!SetField(ref _dataType, WatchDataTypes.NormalizeForArea(_area, value)))
+            if (!SetField(ref _dataType, value ?? ""))
             {
                 return;
             }
 
-            NormalizeCountForType();
             OnPropertyChanged(nameof(StringFormatDisplay));
             OnPropertyChanged(nameof(IsStringType));
             OnPropertyChanged(nameof(IsBoolType));
@@ -78,7 +77,7 @@ public sealed class WatchItem : INotifyPropertyChanged
         get => _stringFormat;
         set
         {
-            if (SetField(ref _stringFormat, WatchStringFormats.Normalize(value)))
+            if (SetField(ref _stringFormat, value ?? ""))
             {
                 OnPropertyChanged(nameof(StringFormatDisplay));
             }
@@ -140,11 +139,31 @@ public sealed class WatchItem : INotifyPropertyChanged
         };
     }
 
-    private void NormalizeCountForType()
+    public void BeginEdit()
     {
-        Count = WatchDataTypes.IsVariableCount(DataType)
-            ? Math.Clamp(Count, 1, 125)
-            : WatchDataTypes.RegisterCount(DataType);
+        _editBackup ??= Clone();
+    }
+
+    public void CancelEdit()
+    {
+        if (_editBackup is not { } backup)
+        {
+            return;
+        }
+
+        _editBackup = null;
+        Enabled = backup.Enabled;
+        Name = backup.Name;
+        Area = backup.Area;
+        Address = backup.Address;
+        DataType = backup.DataType;
+        Count = backup.Count;
+        StringFormat = backup.StringFormat;
+    }
+
+    public void EndEdit()
+    {
+        _editBackup = null;
     }
 
     private bool SetField<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
