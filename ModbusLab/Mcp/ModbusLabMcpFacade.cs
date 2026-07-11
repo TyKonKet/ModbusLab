@@ -1,6 +1,7 @@
 using ModbusLab.Models;
 using ModbusLab.Runtime;
 using ModbusLab.ViewModels;
+using ModbusLab.Validation;
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
@@ -462,11 +463,14 @@ public sealed class ModbusLabMcpFacade(MainWindowViewModel viewModel, Dispatcher
         {
             var runtime = ResolveRuntime(server);
             var watch = ResolveWatch(runtime, watchName);
-            if (dryRun)
-            {
-                ValidateWatchValue(runtime, watch, value);
-            }
-            else
+            var watchValidation = DomainValidator.ValidateWatch(watch, runtime.Profile.WatchItems, watch.Name);
+            DomainValidator.ThrowIfInvalid(watchValidation);
+            DomainValidator.ThrowIfInvalid(DomainValidator.ValidateWatchValue(
+                watchValidation.NormalizedValue,
+                value,
+                runtime.Profile.ByteOrder,
+                runtime.Profile.WordOrder));
+            if (!dryRun)
             {
                 _viewModel.WriteWatchValue(runtime, watch, value);
             }
@@ -479,10 +483,12 @@ public sealed class ModbusLabMcpFacade(MainWindowViewModel viewModel, Dispatcher
         {
             var runtime = ResolveRuntime(server);
             var watch = Deserialize<WatchItem>(watchJson, "watch");
-            MainWindowViewModel.NormalizeWatchItem(watch);
+            var existing = string.IsNullOrWhiteSpace(existingName) ? null : ResolveWatch(runtime, existingName);
+            var validation = DomainValidator.ValidateWatch(watch, runtime.Profile.WatchItems, existing?.Name);
+            DomainValidator.ThrowIfInvalid(validation);
+            watch = validation.NormalizedValue;
             if (!dryRun)
             {
-                var existing = string.IsNullOrWhiteSpace(existingName) ? null : FindWatch(runtime, existingName);
                 if (existing is null)
                 {
                     runtime.Profile.WatchItems.Add(watch);
@@ -697,24 +703,64 @@ public sealed class ModbusLabMcpFacade(MainWindowViewModel viewModel, Dispatcher
         }, cancellationToken);
 
     public Task<string> ValidateMemoryWriteAsync(string? server, string area, int start, string valuesJson, CancellationToken cancellationToken) =>
-        WriteMemoryAsync(server, area, start, valuesJson, dryRun: true, cancellationToken);
+        RunRead("validate_memory_write", () =>
+        {
+            try
+            {
+                var runtime = ResolveRuntime(server);
+                var memoryArea = ParseArea(area);
+                Array values = IsBitArea(memoryArea) ? ParseBoolArray(valuesJson) : ParseUShortArray(valuesJson);
+                ValidateRange(runtime, memoryArea, start, values.Length);
+                return ValidationResponse(values);
+            }
+            catch (Exception ex) when (ex is JsonException or FormatException or OverflowException or ArgumentException)
+            {
+                return InvalidValidationResponse(ex.Message);
+            }
+        }, cancellationToken);
 
     public Task<string> ValidateWatchWriteAsync(string? server, string watchName, string value, CancellationToken cancellationToken) =>
-        WriteWatchAsync(server, watchName, value, dryRun: true, cancellationToken);
+        RunRead("validate_watch_write", () =>
+        {
+            try
+            {
+                var runtime = ResolveRuntime(server);
+                var watch = ResolveWatch(runtime, watchName);
+                var result = DomainValidator.ValidateWatchValue(watch, value, runtime.Profile.ByteOrder, runtime.Profile.WordOrder);
+                return ValidationResponse(result);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+            {
+                return InvalidValidationResponse(ex.Message);
+            }
+        }, cancellationToken);
 
     public Task<string> ValidateRulePayloadAsync(string ruleKind, string payloadJson, CancellationToken cancellationToken) =>
         RunRead("validate_rule_payload", () =>
         {
             var normalized = ruleKind.Trim().ToLowerInvariant();
-            object rule = normalized switch
+            try
             {
-                "simulation" or "simulationrule" => Deserialize<SimulationRule>(payloadJson, "simulation rule"),
-                "fault" or "faultrule" => Deserialize<FaultRule>(payloadJson, "fault rule"),
-                "reaction" or "writereaction" or "writereactionrule" => Deserialize<WriteReactionRule>(payloadJson, "write reaction"),
-                _ => throw new ArgumentException("ruleKind must be simulation, fault, or reaction.")
-            };
-
-            return new { valid = true, ruleKind = normalized, rule };
+                var runtime = _viewModel.SelectedRuntime;
+                return normalized switch
+                {
+                    "simulation" or "simulationrule" => ValidationResponse(
+                        DomainValidator.ValidateSimulationRule(
+                            Deserialize<SimulationRule>(payloadJson, "simulation rule"),
+                            runtime?.Profile.WatchItems)),
+                    "fault" or "faultrule" => ValidationResponse(
+                        DomainValidator.ValidateFaultRule(Deserialize<FaultRule>(payloadJson, "fault rule"))),
+                    "reaction" or "writereaction" or "writereactionrule" => ValidationResponse(
+                        DomainValidator.ValidateReaction(
+                            Deserialize<WriteReactionRule>(payloadJson, "write reaction"),
+                            runtime?.Profile.WatchItems)),
+                    _ => InvalidValidationResponse("ruleKind must be simulation, fault, or reaction.", nameof(ruleKind))
+                };
+            }
+            catch (Exception ex) when (ex is InvalidDataException or JsonException or ArgumentException)
+            {
+                return InvalidValidationResponse(ex.Message);
+            }
         }, cancellationToken);
 
     private Task<string> UpsertRule<T>(
@@ -730,6 +776,9 @@ public sealed class ModbusLabMcpFacade(MainWindowViewModel viewModel, Dispatcher
         {
             var runtime = ResolveRuntime(server);
             var rule = Deserialize<T>(payloadJson, typeof(T).Name);
+            var validation = ValidateRule(runtime, rule);
+            DomainValidator.ThrowIfInvalid(validation);
+            rule = validation.NormalizedValue;
             var list = selector(runtime.Profile);
             var action = index < 0 ? "add" : "update";
             if (index >= list.Count)
@@ -863,11 +912,18 @@ public sealed class ModbusLabMcpFacade(MainWindowViewModel viewModel, Dispatcher
             ?? throw new InvalidOperationException($"Server '{server}' was not found.");
     }
 
-    private static WatchItem ResolveWatch(ServerRuntime runtime, string watchName) =>
-        FindWatch(runtime, watchName) ?? throw new InvalidOperationException($"Watch '{watchName}' was not found.");
-
-    private static WatchItem? FindWatch(ServerRuntime runtime, string watchName) =>
-        runtime.Profile.WatchItems.FirstOrDefault(x => string.Equals(x.Name, watchName, StringComparison.OrdinalIgnoreCase));
+    private static WatchItem ResolveWatch(ServerRuntime runtime, string watchName)
+    {
+        var matches = runtime.Profile.WatchItems
+            .Where(x => string.Equals(x.Name, watchName, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        return matches.Count switch
+        {
+            1 => matches[0],
+            0 => throw new InvalidOperationException($"Watch '{watchName}' was not found."),
+            _ => throw new InvalidOperationException($"Watch '{watchName}' is ambiguous because the name is duplicated.")
+        };
+    }
 
     private string NextUniqueServerName(string baseName)
     {
@@ -887,26 +943,6 @@ public sealed class ModbusLabMcpFacade(MainWindowViewModel viewModel, Dispatcher
         }
     }
 
-    private static void ValidateWatchValue(ServerRuntime runtime, WatchItem watch, string value)
-    {
-        MainWindowViewModel.NormalizeWatchItem(watch);
-        if (watch.Area is MemoryArea.Coils or MemoryArea.DiscreteInputs)
-        {
-            runtime.Store.ReadBits(watch.Area, watch.Address, 1, markAccess: false);
-        }
-        else
-        {
-            var count = watch.DataType == WatchDataTypes.String
-                ? Math.Clamp(watch.Count, 1, 125)
-                : WatchDataTypes.RegisterCount(watch.DataType);
-            runtime.Store.ReadRegisters(watch.Area, watch.Address, count, markAccess: false);
-        }
-
-        var clone = runtime.Profile.Memory.Clone();
-        var store = new ModbusDataStore(clone);
-        store.WriteFormattedWatchValue(watch.Area, watch.Address, watch.DataType, watch.Count, watch.StringFormat, value, runtime.Profile.ByteOrder, runtime.Profile.WordOrder, markAccess: false);
-    }
-
     private static void CopyWatch(WatchItem source, WatchItem target)
     {
         target.Enabled = source.Enabled;
@@ -917,6 +953,50 @@ public sealed class ModbusLabMcpFacade(MainWindowViewModel viewModel, Dispatcher
         target.Count = source.Count;
         target.StringFormat = source.StringFormat;
     }
+
+    private static ValidationResult<T> ValidateRule<T>(ServerRuntime runtime, T rule)
+    {
+        if (rule is SimulationRule simulationRule)
+        {
+            var result = DomainValidator.ValidateSimulationRule(simulationRule, runtime.Profile.WatchItems);
+            return new ValidationResult<T>((T)(object)result.NormalizedValue, result.Issues);
+        }
+
+        if (rule is FaultRule faultRule)
+        {
+            var result = DomainValidator.ValidateFaultRule(faultRule);
+            return new ValidationResult<T>((T)(object)result.NormalizedValue, result.Issues);
+        }
+
+        if (rule is WriteReactionRule reactionRule)
+        {
+            var result = DomainValidator.ValidateReaction(reactionRule, runtime.Profile.WatchItems);
+            return new ValidationResult<T>((T)(object)result.NormalizedValue, result.Issues);
+        }
+
+        return new ValidationResult<T>(rule, []);
+    }
+
+    private static object ValidationResponse<T>(ValidationResult<T> result) => new
+    {
+        valid = result.IsValid,
+        normalized = result.NormalizedValue,
+        errors = result.Issues
+    };
+
+    private static object ValidationResponse(object normalized) => new
+    {
+        valid = true,
+        normalized,
+        errors = Array.Empty<ValidationIssue>()
+    };
+
+    private static object InvalidValidationResponse(string message, string field = "$") => new
+    {
+        valid = false,
+        normalized = (object?)null,
+        errors = new[] { new ValidationIssue(field, message) }
+    };
 
     private static MemoryArea ParseArea(string area) =>
         Enum.TryParse<MemoryArea>(area, ignoreCase: true, out var result)
@@ -1034,6 +1114,26 @@ public sealed class ModbusLabMcpFacade(MainWindowViewModel viewModel, Dispatcher
         var nextLogCapacity = Math.Clamp(update.LogCapacity ?? profile.LogCapacity, 100, 500);
         var nextAddressBase = Math.Clamp(update.AddressBase ?? profile.AddressBase, 0, 1_000_000);
         var nextShowClassic = update.ShowClassicAddresses ?? profile.ShowClassicAddresses;
+
+        var candidate = new ServerProfile
+        {
+            Name = nextName,
+            BindAddress = nextBindAddress,
+            Port = nextPort,
+            UnitId = nextUnitId,
+            ByteOrder = nextByteOrder,
+            WordOrder = nextWordOrder,
+            WriteMode = nextWriteMode,
+            ReactionTriggerScope = nextReactionScope,
+            StartupMemoryMode = nextStartupMode,
+            StartupSnapshot = profile.StartupSnapshot,
+            ResponseDelayMs = nextResponseDelay,
+            MaxRequestsPerSecond = nextMaxRps,
+            LogCapacity = nextLogCapacity,
+            AddressBase = nextAddressBase,
+            ShowClassicAddresses = nextShowClassic
+        };
+        DomainValidator.ThrowIfInvalid(DomainValidator.ValidateServerSettings(candidate));
 
         if (apply)
         {

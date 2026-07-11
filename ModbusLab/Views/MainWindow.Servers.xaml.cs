@@ -1,6 +1,7 @@
 using ModbusLab.Models;
 using ModbusLab.Services;
 using ModbusLab.ViewModels;
+using ModbusLab.Validation;
 using Microsoft.Win32;
 using System.ComponentModel;
 using System.Globalization;
@@ -197,16 +198,36 @@ public partial class MainWindow
         try
         {
             var profile = runtime.Profile;
-            profile.Name = string.IsNullOrWhiteSpace(NameText.Text) ? "Server" : NameText.Text.Trim();
-            profile.BindAddress = string.IsNullOrWhiteSpace(BindText.Text) ? "0.0.0.0" : BindText.Text.Trim();
-            profile.Port = ReadNumberBoxValue(PortNumber, 1, 65535, "Port");
-            profile.UnitId = string.IsNullOrWhiteSpace(UnitIdText.Text) ? null : ParseInt(UnitIdText.Text, 0, 255, "Unit ID");
-            profile.ByteOrder = Enum.Parse<ByteOrderMode>(ByteOrderCombo.SelectedItem?.ToString() ?? ByteOrderMode.BigEndian.ToString());
-            profile.WordOrder = Enum.Parse<WordOrderMode>(WordOrderCombo.SelectedItem?.ToString() ?? WordOrderMode.HighWordFirst.ToString());
-            profile.WriteMode = Enum.Parse<ModbusWriteMode>(WriteModeCombo.SelectedItem?.ToString() ?? ModbusWriteMode.Normal.ToString());
-            profile.StartupMemoryMode = Enum.Parse<StartupMemoryMode>(StartupMemoryCombo.SelectedItem?.ToString() ?? StartupMemoryMode.KeepLastState.ToString());
-            profile.ResponseDelayMs = ReadNumberBoxValue(DelayNumber, 0, 60_000, "Global delay ms");
-            profile.MaxRequestsPerSecond = ReadNumberBoxValue(MaxRpsNumber, 0, 100_000, "Max RPS");
+            var candidate = new ServerProfile
+            {
+                Name = string.IsNullOrWhiteSpace(NameText.Text) ? "Server" : NameText.Text.Trim(),
+                BindAddress = string.IsNullOrWhiteSpace(BindText.Text) ? "0.0.0.0" : BindText.Text.Trim(),
+                Port = ReadNumberBoxValue(PortNumber, 1, 65535, "Port"),
+                UnitId = string.IsNullOrWhiteSpace(UnitIdText.Text) ? null : ParseInt(UnitIdText.Text, 0, 255, "Unit ID"),
+                ByteOrder = Enum.Parse<ByteOrderMode>(ByteOrderCombo.SelectedItem?.ToString() ?? ByteOrderMode.BigEndian.ToString()),
+                WordOrder = Enum.Parse<WordOrderMode>(WordOrderCombo.SelectedItem?.ToString() ?? WordOrderMode.HighWordFirst.ToString()),
+                WriteMode = Enum.Parse<ModbusWriteMode>(WriteModeCombo.SelectedItem?.ToString() ?? ModbusWriteMode.Normal.ToString()),
+                ReactionTriggerScope = profile.ReactionTriggerScope,
+                StartupMemoryMode = Enum.Parse<StartupMemoryMode>(StartupMemoryCombo.SelectedItem?.ToString() ?? StartupMemoryMode.KeepLastState.ToString()),
+                StartupSnapshot = profile.StartupSnapshot,
+                ResponseDelayMs = ReadNumberBoxValue(DelayNumber, 0, 60_000, "Global delay ms"),
+                MaxRequestsPerSecond = ReadNumberBoxValue(MaxRpsNumber, 0, 100_000, "Max RPS"),
+                LogCapacity = profile.LogCapacity,
+                AddressBase = profile.AddressBase,
+                ShowClassicAddresses = profile.ShowClassicAddresses
+            };
+            DomainValidator.ThrowIfInvalid(DomainValidator.ValidateServerSettings(candidate));
+
+            profile.Name = candidate.Name;
+            profile.BindAddress = candidate.BindAddress;
+            profile.Port = candidate.Port;
+            profile.UnitId = candidate.UnitId;
+            profile.ByteOrder = candidate.ByteOrder;
+            profile.WordOrder = candidate.WordOrder;
+            profile.WriteMode = candidate.WriteMode;
+            profile.StartupMemoryMode = candidate.StartupMemoryMode;
+            profile.ResponseDelayMs = candidate.ResponseDelayMs;
+            profile.MaxRequestsPerSecond = candidate.MaxRequestsPerSecond;
 
             RefreshInstanceList();
             _viewModel.SaveNow();

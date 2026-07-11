@@ -1,5 +1,6 @@
 using ModbusLab.Models;
 using ModbusLab.Runtime;
+using ModbusLab.Validation;
 using System.Collections.ObjectModel;
 using System.Net;
 using System.Net.Sockets;
@@ -679,15 +680,22 @@ public sealed class MainWindowViewModel(ProjectModel project)
     {
         foreach (var item in runtime.Profile.WatchItems)
         {
-            NormalizeWatchItem(item);
+            var validation = DomainValidator.ValidateWatch(item, runtime.Profile.WatchItems, item.Name);
+            if (!validation.IsValid)
+            {
+                item.DisplayValue = "n/a";
+                continue;
+            }
+
+            var normalized = validation.NormalizedValue;
             try
             {
                 item.DisplayValue = runtime.Store.ReadFormattedWatchValue(
-                    item.Area,
-                    item.Address,
-                    item.DataType,
-                    item.Count,
-                    item.StringFormat,
+                    normalized.Area,
+                    normalized.Address,
+                    normalized.DataType,
+                    normalized.Count,
+                    normalized.StringFormat,
                     runtime.Profile.ByteOrder,
                     runtime.Profile.WordOrder,
                     markAccess: false);
@@ -701,7 +709,10 @@ public sealed class MainWindowViewModel(ProjectModel project)
 
     public void WriteWatchValue(ServerRuntime runtime, WatchItem item, string value)
     {
-        NormalizeWatchItem(item);
+        var validation = DomainValidator.ValidateWatch(item, runtime.Profile.WatchItems, item.Name);
+        DomainValidator.ThrowIfInvalid(validation);
+        DomainValidator.ThrowIfInvalid(DomainValidator.ValidateWatchValue(validation.NormalizedValue, value, runtime.Profile.ByteOrder, runtime.Profile.WordOrder));
+        CopyNormalizedWatch(validation.NormalizedValue, item);
         runtime.Store.WriteFormattedWatchValue(
             item.Area,
             item.Address,
@@ -719,13 +730,18 @@ public sealed class MainWindowViewModel(ProjectModel project)
 
     public static void NormalizeWatchItem(WatchItem item)
     {
-        item.Enabled = true;
-        item.DataType = WatchDataTypes.NormalizeForArea(item.Area, item.DataType);
-        item.StringFormat = WatchStringFormats.Normalize(item.StringFormat);
-        item.Address = Math.Clamp(item.Address, 0, 9999);
-        item.Count = WatchDataTypes.IsVariableCount(item.DataType)
-            ? Math.Clamp(item.Count, 1, 125)
-            : WatchDataTypes.RegisterCount(item.DataType);
+        CopyNormalizedWatch(DomainValidator.ValidateWatch(item).NormalizedValue, item);
+    }
+
+    private static void CopyNormalizedWatch(WatchItem source, WatchItem target)
+    {
+        target.Enabled = source.Enabled;
+        target.Name = source.Name;
+        target.Area = source.Area;
+        target.Address = source.Address;
+        target.DataType = source.DataType;
+        target.Count = source.Count;
+        target.StringFormat = source.StringFormat;
     }
 
     private static int GetWatchRangeLength(WatchItem item)

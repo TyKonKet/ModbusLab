@@ -286,3 +286,57 @@ public sealed class SimulationRuntimeTests
         Assert.True(condition(), "Timed out waiting for simulation activity.");
     }
 }
+
+public sealed class ReactionRuntimeTests
+{
+    [Fact]
+    public void IncrementReactionUsesConfiguredStepForTypedWatches()
+    {
+        var profile = ServerProfile.CreateDefault("Reaction", "127.0.0.1", 1502);
+        profile.ReactionTriggerScope = WriteReactionTriggerScope.ClientAndLocalWrites;
+        profile.WatchItems.Add(new WatchItem
+        {
+            Name = "Counter",
+            Area = MemoryArea.HoldingRegisters,
+            Address = 10,
+            DataType = WatchDataTypes.UInt32,
+            Count = 2
+        });
+        profile.WriteReactionRules.Add(new WriteReactionRule
+        {
+            TriggerArea = MemoryArea.HoldingRegisters,
+            TriggerAddress = 0,
+            MatchValue = "1",
+            Action = WriteReactionAction.IncrementRegister,
+            TargetKind = WriteReactionEndpointKind.Watch,
+            TargetWatchName = "Counter",
+            Value = "5"
+        });
+        var runtime = new ServerRuntime(profile);
+        runtime.Store.WriteFormattedWatchValue(
+            MemoryArea.HoldingRegisters,
+            10,
+            WatchDataTypes.UInt32,
+            2,
+            WatchStringFormats.AsciiTwoCharsPerRegister,
+            "65536",
+            profile.ByteOrder,
+            profile.WordOrder,
+            markAccess: false);
+
+        runtime.Store.WriteRegister(MemoryArea.HoldingRegisters, 0, 1, markAccess: false);
+        runtime.Server.ApplyLocalWriteReactions(MemoryArea.HoldingRegisters, 0, 1);
+
+        Assert.Equal(
+            "65541",
+            runtime.Store.ReadFormattedWatchValue(
+                MemoryArea.HoldingRegisters,
+                10,
+                WatchDataTypes.UInt32,
+                2,
+                WatchStringFormats.AsciiTwoCharsPerRegister,
+                profile.ByteOrder,
+                profile.WordOrder,
+                markAccess: false));
+    }
+}

@@ -1,5 +1,6 @@
 using ModbusLab.Models;
 using ModbusLab.Services;
+using ModbusLab.Validation;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -18,6 +19,7 @@ public partial class FaultRuleEditorWindow
         new(6, "06 Write Single Register"),
         new(15, "15 Write Multiple Coils"),
         new(16, "16 Write Multiple Registers"),
+        new(22, "22 Mask Write Register"),
         new(23, "23 Read/Write Multiple Registers")
     ];
 
@@ -78,6 +80,24 @@ public partial class FaultRuleEditorWindow
         Rule.DelayMs = ReadNumber(DelayNumber, 0, 600_000);
         Rule.ExceptionCode = ExceptionCombo.SelectedItem is ComboOption exception ? exception.Value : 0;
         Rule.DropConnection = DropConnectionSwitch.IsChecked == true;
+        var domainValidation = DomainValidator.ValidateFaultRule(Rule);
+        if (!domainValidation.IsValid)
+        {
+            var issue = domainValidation.Issues[0];
+            await ModernDialog.WarningAsync(this, "Invalid rule", issue.Message);
+            Control domainFocusTarget = issue.Field switch
+            {
+                nameof(FaultRule.FunctionCode) => FunctionCombo,
+                nameof(FaultRule.StartAddress) or nameof(FaultRule.EndAddress) => StartAddressNumber,
+                nameof(FaultRule.DelayMs) => DelayNumber,
+                nameof(FaultRule.ExceptionCode) => ExceptionCombo,
+                _ => NameText
+            };
+            domainFocusTarget.Focus();
+            return;
+        }
+
+        Rule.Name = domainValidation.NormalizedValue.Name;
         DialogResult = true;
     }
 

@@ -1,6 +1,7 @@
 using ModbusLab.Models;
 using ModbusLab.Runtime;
 using ModbusLab.Services;
+using ModbusLab.Validation;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -107,6 +108,29 @@ public partial class SimulationEditorWindow
         Rule.MaxHits = ReadLong(MaxHitsNumber, 0, 1_000_000);
         Rule.PhaseOffsetMs = ReadNumber(PhaseOffsetNumber, 0, 600_000);
         Rule.JitterMs = ReadNumber(JitterNumber, 0, 600_000);
+        var domainValidation = DomainValidator.ValidateSimulationRule(Rule, _watches);
+        if (!domainValidation.IsValid)
+        {
+            var issue = domainValidation.Issues[0];
+            await ModernDialog.WarningAsync(this, "Invalid simulation rule", issue.Message);
+            Control domainFocusTarget = issue.Field switch
+            {
+                nameof(SimulationRule.TargetWatchName) => TargetWatchCombo,
+                nameof(SimulationRule.StartAddress) => StartAddressNumber,
+                nameof(SimulationRule.Count) => CountNumber,
+                nameof(SimulationRule.Mode) => ModeCombo,
+                nameof(SimulationRule.PeriodMs) => PeriodNumber,
+                nameof(SimulationRule.Minimum) => MinimumNumber,
+                nameof(SimulationRule.Maximum) => MaximumNumber,
+                nameof(SimulationRule.Step) => StepNumber,
+                nameof(SimulationRule.NoiseAmplitude) => NoiseAmplitudeNumber,
+                nameof(SimulationRule.DutyCyclePercent) => DutyCycleNumber,
+                _ => ModeCombo
+            };
+            domainFocusTarget.Focus();
+            return;
+        }
+
         DialogResult = true;
     }
 

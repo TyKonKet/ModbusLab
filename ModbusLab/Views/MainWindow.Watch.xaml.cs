@@ -2,6 +2,7 @@ using ModbusLab.Models;
 using ModbusLab.Runtime;
 using ModbusLab.Services;
 using ModbusLab.ViewModels;
+using ModbusLab.Validation;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -19,7 +20,14 @@ public partial class MainWindow
         }
 
         var watch = CreateWatchItem(runtime);
-        MainWindowViewModel.NormalizeWatchItem(watch);
+        var validation = DomainValidator.ValidateWatch(watch, runtime.Profile.WatchItems);
+        if (!validation.IsValid)
+        {
+            _ = ModernDialog.WarningAsync(this, "Invalid watch", validation.Issues[0].Message);
+            return;
+        }
+
+        watch = validation.NormalizedValue;
         runtime.Profile.WatchItems.Add(watch);
         _viewModel.SaveNow();
         RefreshGridAfterCollectionMutation(WatchGrid);
@@ -31,7 +39,14 @@ public partial class MainWindow
         var item = _viewModel.Project.UseLastRecordValuesForNewRows && GetNewRecordTemplate<WatchItem>(WatchGrid, runtime.Profile.WatchItems) is { } source
             ? source.Clone()
             : new WatchItem();
-        item.Name = $"Watch {runtime.Profile.WatchItems.Count + 1}";
+        var usedNames = runtime.Profile.WatchItems.Select(watch => watch.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var index = runtime.Profile.WatchItems.Count + 1;
+        while (usedNames.Contains($"Watch {index}"))
+        {
+            index++;
+        }
+
+        item.Name = $"Watch {index}";
         return item;
     }
 
@@ -77,6 +92,53 @@ public partial class MainWindow
         {
             QueueWatchValueWrite(writeItem, textBox.Text);
             return;
+        }
+
+        if (GetColumnKey(e.Column) == nameof(WatchItem.Name) &&
+            e.Row.Item is WatchItem namedItem &&
+            FindDescendant<TextBox>(e.EditingElement) is { } nameTextBox &&
+            SelectedRuntime is { } namedRuntime)
+        {
+            var candidate = namedItem.Clone();
+            candidate.Name = nameTextBox.Text;
+            var validation = DomainValidator.ValidateWatch(candidate, namedRuntime.Profile.WatchItems, namedItem.Name);
+            if (!validation.IsValid)
+            {
+                e.Cancel = true;
+                _ = ModernDialog.WarningAsync(this, "Invalid watch", validation.Issues[0].Message);
+                return;
+            }
+        }
+
+        if (GetColumnKey(e.Column) is nameof(WatchItem.Address) or nameof(WatchItem.Count) &&
+            e.Row.Item is WatchItem numericItem &&
+            FindDescendant<TextBox>(e.EditingElement) is { } numericTextBox &&
+            SelectedRuntime is { } numericRuntime)
+        {
+            if (!int.TryParse(numericTextBox.Text, out var number))
+            {
+                e.Cancel = true;
+                _ = ModernDialog.WarningAsync(this, "Invalid watch", "Enter a valid whole number.");
+                return;
+            }
+
+            var candidate = numericItem.Clone();
+            if (GetColumnKey(e.Column) == nameof(WatchItem.Address))
+            {
+                candidate.Address = number;
+            }
+            else
+            {
+                candidate.Count = number;
+            }
+
+            var validation = DomainValidator.ValidateWatch(candidate, numericRuntime.Profile.WatchItems, numericItem.Name);
+            if (!validation.IsValid)
+            {
+                e.Cancel = true;
+                _ = ModernDialog.WarningAsync(this, "Invalid watch", validation.Issues[0].Message);
+                return;
+            }
         }
 
         QueueWatchValueRefresh(e.Row.Item as WatchItem);
